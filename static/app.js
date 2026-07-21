@@ -117,6 +117,11 @@ const STR = {
     "props.entitynote": "The entity is a full agent in ONE node: it thinks, casts its bound spells and answers — the inner loop is echoed to the run log.",
     "run.bar": "INVOCATION BAR",
     "orc.chat": "commune",
+    "trg.title": "TRIGGERS", "trg.min": "min",
+    "trg.hooknote": "Cron fires from the Studio itself. Any library rite is also webhook-invokable: POST /hook/<file> with the initial Aether as JSON body.",
+    "trg.empty": "// no schedules — pick a rite below",
+    "trg.every": (n) => `every ${n}m`,
+    "trg.fired": (n) => `fired ${n}×`,
     "wk.title": "WORKSHOP — MODELS", "wk.forge": "GGUF FORGE — llama.cpp",
     "wk.local": "ON DISK", "wk.fetch": "FETCH", "wk.pull": "PULL",
     "wk.bind": "bind", "wk.have": "✓ on disk", "wk.offline": "daemon offline",
@@ -244,6 +249,11 @@ const STR = {
     "props.entitynote": "La entidad es un agente completo en UN nodo: piensa, lanza sus spells ligados y responde — el loop interno se refleja en el registro.",
     "run.bar": "BARRA DE INVOCACIÓN",
     "orc.chat": "comulgar",
+    "trg.title": "TRIGGERS", "trg.min": "min",
+    "trg.hooknote": "El cron dispara desde el propio Studio. Todo rito de la biblioteca también es invocable por webhook: POST /hook/<archivo> con el Aether inicial como body JSON.",
+    "trg.empty": "// sin horarios — elige un rito abajo",
+    "trg.every": (n) => `cada ${n}m`,
+    "trg.fired": (n) => `disparó ${n}×`,
     "wk.title": "TALLER — MODELOS", "wk.forge": "FORJA GGUF — llama.cpp",
     "wk.local": "EN DISCO", "wk.fetch": "TRAER", "wk.pull": "TRAER",
     "wk.bind": "ligar", "wk.have": "✓ en disco", "wk.offline": "daemon caído",
@@ -527,6 +537,53 @@ async function loadDashboard() {
     : t("grimoire.none");
   renderLibrary(rituals);
   renderRuns(runs);
+  loadTriggers(rituals);
+}
+
+async function loadTriggers(rituals) {
+  let triggers;
+  try {
+    triggers = await (await fetch("/api/triggers")).json();
+  } catch {
+    return;
+  }
+  const box = $("trigger-list");
+  box.innerHTML = triggers.length ? triggers.map((tr) => `
+    <div class="trg-row">
+      <span class="tname" title="${esc(tr.ritual)}">⏱ ${esc(tr.ritual.replace(".json", ""))}</span>
+      <span class="tmeta">${t("trg.every", tr.interval_minutes)} · ${t("trg.fired", tr.fired || 0)}</span>
+      <button data-ttog="${tr.id}" class="${tr.enabled ? "on" : "off"}">${tr.enabled ? "on" : "off"}</button>
+      <button data-tdel="${tr.id}">✕</button>
+    </div>`).join("") : `<div class="empty">${esc(t("trg.empty"))}</div>`;
+  box.querySelectorAll("[data-ttog]").forEach((btn) => btn.onclick = async () => {
+    await fetch(`/api/triggers/${btn.dataset.ttog}/toggle`, { method: "POST" });
+    loadTriggers(rituals);
+  });
+  box.querySelectorAll("[data-tdel]").forEach((btn) => btn.onclick = async () => {
+    await fetch(`/api/triggers/${btn.dataset.tdel}`, { method: "DELETE" });
+    loadTriggers(rituals);
+  });
+  const select = $("trg-ritual");
+  select.innerHTML = rituals.map((r) =>
+    `<option value="${esc(r.file)}">${esc(r.name)}</option>`).join("");
+  $("trg-add").onclick = async () => {
+    const file = select.value;
+    if (!file) return;
+    const ritual = rituals.find((r) => r.file === file);
+    const demo = (ritual && ritual.spec.demo) || {};
+    const result = await (await fetch("/api/triggers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ritual: file,
+        interval_minutes: parseInt($("trg-interval").value, 10) || 60,
+        input: demo.input || {},
+        oracle: demo.oracle || { kind: "scripted", script: [] },
+      }),
+    })).json();
+    if (!result.ok) return status(`✖ ${result.error}`, "err");
+    loadTriggers(rituals);
+  };
 }
 
 function renderLibrary(rituals) {

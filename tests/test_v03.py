@@ -172,3 +172,57 @@ def test_workshop_catalog_and_download(tmp_path):
     assert entry["status"] == "done", entry
     assert (tmp_path / "models" / "fetched.gguf").read_bytes() == b"GGUF" * 1000
     assert entry["id"] == download_id or True
+
+
+def test_triggers_store_and_due(tmp_path):
+    import time as _time
+
+    from studio.triggers import Triggers
+
+    book = Triggers(tmp_path / "triggers.json")
+    with pytest.raises(ValueError, match="interval"):
+        book.save({"ritual": "x.json", "interval_minutes": 0})
+    item = book.save({"ritual": "x.json", "interval_minutes": 1})
+    assert [d["id"] for d in book.due()] == [item["id"]]  # never ran -> due
+    book.mark_fired(item["id"])
+    assert book.due() == []  # just fired
+    toggled = book.toggle(item["id"])
+    assert toggled["enabled"] is False
+    book.list()[0]["last_run"] = 0  # stale copy; storage unaffected
+    assert book.due() == []  # disabled triggers never fire
+    book.toggle(item["id"])
+    assert book.delete(item["id"]) is True
+
+
+def test_webhook_invokes_a_library_rite():
+    import time as _time
+
+    from studio.app import app
+
+    client = app.test_client()
+    spec = {
+        "name": "hook-test",
+        "conduits": {"ping": "overwrite", "pong": "overwrite"},
+        "sigils": [{
+            "id": "echo", "type": "transform",
+            "config": {"template": "echo:{ping}", "output_key": "pong"},
+        }],
+        "entry": ["echo"],
+        "edges": [{"source": "echo", "target": "END"}],
+        "routers": [],
+    }
+    saved = client.post("/api/rituals", json={"spec": spec}).get_json()
+    assert saved["ok"]
+    try:
+        fired = client.post(f"/hook/{saved['file']}", json={"ping": "42"}).get_json()
+        assert fired["ok"] and fired["run_id"]
+        for _ in range(40):
+            record = client.get(f"/api/runs/{fired['run_id']}").get_json()
+            if record.get("status") not in (None, "running"):
+                break
+            _time.sleep(0.1)
+        assert record["status"] == "manifested"
+        assert record["result"]["pong"] == "echo:42"
+        assert client.post("/hook/nope.json", json={}).status_code == 404
+    finally:
+        client.delete(f"/api/rituals/{saved['file']}")

@@ -145,6 +145,21 @@ select option{background:var(--bg2)}
 .board-body{padding:10px 12px;max-height:52vh;overflow-y:auto}
 .empty{color:var(--faint);font-size:11.5px;padding:12px 4px;white-space:pre-wrap}
 
+#trigger-form{padding:10px 12px;border-top:1px dashed var(--line)}
+#trigger-form select,#trigger-form input{width:100%;font-size:11.5px}
+#trigger-form .row{display:flex;gap:6px;margin-top:6px;align-items:center}
+#trigger-form .row input{flex:1;min-width:0}
+.trg-min{color:var(--faint);font-size:10.5px}
+#trigger-form .note{color:var(--faint);font-size:10px;margin-top:8px;line-height:1.5}
+.trg-row{display:flex;align-items:center;gap:8px;padding:6px 4px;
+  border-bottom:1px dashed var(--line);font-size:11.5px}
+.trg-row .tname{color:var(--ink);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;flex:1}
+.trg-row .tmeta{color:var(--faint);font-size:10px;white-space:nowrap}
+.trg-row button{padding:1px 6px;font-size:10px}
+.trg-row .on{color:var(--phos)}
+.trg-row .off{color:var(--faint)}
+
 .rit-card{border:1px solid var(--line);padding:9px 12px;margin-bottom:8px;
   background:var(--bg2);transition:border-color .12s}
 .rit-card:hover{border-color:var(--rot-dim)}

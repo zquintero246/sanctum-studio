@@ -31,7 +31,7 @@ Legend: ✅ shipped · 🟡 partial · 🔴 planned
 
 ## Phase next (engine) — the two structural gaps
 
-1. **Circle — subgraphs** (LangGraph: subgraphs; n8n: sub-workflows) 🔴
+1. **Circle — subgraphs** (LangGraph: subgraphs; n8n: sub-workflows) ✅ shipped in engine 0.3.0 (`circle()`, `CircleEchoed`; Studio entity node)
    A compiled Rite mountable as a single Sigil: `add_sigil("triage",
    circle(rite, input_map=..., output_map=...))`. Isolated Aether with
    explicit mapping in/out; nested Omens re-emitted with a `circle`
@@ -39,7 +39,7 @@ Legend: ✅ shipped · 🟡 partial · 🔴 planned
    `summon(...)` as a *node* (an Entity inside a larger pipeline) — the
    single most requested composition pattern.
 
-2. **Dynamic fan-out — map-reduce** (LangGraph: `Send` API) 🔴
+2. **Dynamic fan-out — map-reduce** (LangGraph: `Send` API) ✅ shipped in engine 0.3.0 as `scatter(fn, over=..., into=...)` — a Sigil factory (bounded concurrency, item-order results) rather than a scheduler extension: same capability, BSP frontier untouched
    Today the frontier is static per edge. Add `scatter(target, items)`:
    a Sigil returns N dynamic activations of the same target, each with
    its own payload slice; `join="all"` (already shipped) is the reduce
@@ -48,7 +48,7 @@ Legend: ✅ shipped · 🟡 partial · 🔴 planned
 
 ## Phase after (triggers — n8n's soul)
 
-3. **Triggers as first-class invocations** 🔴
+3. **Triggers as first-class invocations** ✅ webhook (`POST /hook/<ritual>`, optional token) + cron (daemon thread over data/triggers.json, dashboard board) — Studio v0.4; watch trigger still 🔴
    n8n's core value is "something happened → run the workflow". Studio
    server-side schedulers, all writing to the same chronicle:
    - **Webhook trigger**: `POST /hook/<ritual>` invokes a library rite

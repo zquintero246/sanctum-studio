@@ -32,10 +32,12 @@ from sanctum import Tome
 from sanctum.omens.tracing import TraceRecorder, render_trace
 from sanctum.oracle import Oracle, ScriptedOracle
 
+from studio import triggers as triggers_module
 from studio import workshop
 from studio.history import History
 from studio.interpreter import build_rite, validate_spec
 from studio.providers import Providers
+from studio.triggers import Triggers
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "static"
@@ -65,6 +67,32 @@ def _providers() -> Providers:
     if _PROVIDERS is None:
         _PROVIDERS = Providers(DATA / "providers.json")
     return _PROVIDERS
+
+
+_TRIGGERS: Triggers | None = None
+
+
+def _triggers() -> Triggers:
+    global _TRIGGERS
+    if _TRIGGERS is None:
+        _TRIGGERS = Triggers(DATA / "triggers.json")
+    return _TRIGGERS
+
+
+def _library_spec(file_name: str) -> dict[str, Any] | None:
+    target = RITUALS / file_name
+    if target.parent != RITUALS or not target.is_file():
+        return None
+    try:
+        return json.loads(target.read_text(encoding="utf-8"))
+    except ValueError:
+        return None
+
+
+def _fire_trigger(item: dict[str, Any]) -> None:
+    spec = _library_spec(item["ritual"])
+    if spec is not None:
+        _start_run(spec, dict(item.get("input") or {}), dict(item.get("oracle") or {}))
 
 
 # --------------------------------------------------------------- helpers
@@ -573,6 +601,58 @@ def workshop_bind() -> Response:
     return jsonify({"ok": True, "id": item["id"], "port": port})
 
 
+@app.get("/api/triggers")
+def triggers_list() -> Response:
+    return jsonify(_triggers().list())
+
+
+@app.post("/api/triggers")
+def triggers_save() -> Response:
+    body = request.get_json(force=True)
+    if _library_spec((body or {}).get("ritual", "")) is None:
+        return jsonify({"ok": False, "error": "unknown library ritual"}), 400
+    try:
+        item = _triggers().save(body or {})
+    except ValueError as error:
+        return jsonify({"ok": False, "error": str(error)}), 400
+    return jsonify({"ok": True, "id": item["id"]})
+
+
+@app.delete("/api/triggers/<trigger_id>")
+def triggers_delete(trigger_id: str) -> Response:
+    return jsonify({"ok": _triggers().delete(trigger_id)})
+
+
+@app.post("/api/triggers/<trigger_id>/toggle")
+def triggers_toggle(trigger_id: str) -> Response:
+    item = _triggers().toggle(trigger_id)
+    if item is None:
+        return jsonify({"ok": False, "error": "unknown trigger"}), 404
+    return jsonify({"ok": True, "enabled": item["enabled"]})
+
+
+@app.post("/hook/<path:file_name>")
+def webhook(file_name: str) -> Response:
+    """Invoke a library rite from the outside — the webhook trigger.
+
+    The JSON body is the initial Aether (optional keys ``__oracle__``
+    to pick the oracle config and ``__token__`` when a hook token is
+    set in settings.json).
+    """
+    body = request.get_json(force=True, silent=True) or {}
+    token = _settings().get("hook_token")
+    if token and body.pop("__token__", None) != token:
+        return jsonify({"error": "invalid hook token"}), 403
+    spec = _library_spec(file_name)
+    if spec is None:
+        return jsonify({"error": f"unknown library ritual '{file_name}'"}), 404
+    oracle_cfg = body.pop("__oracle__", None) or (spec.get("demo", {}) or {}).get(
+        "oracle", {}
+    )
+    run_id = _start_run(spec, body, dict(oracle_cfg))
+    return jsonify({"ok": True, "run_id": run_id})
+
+
 @app.post("/api/chat")
 def chat_start() -> Response:
     """A séance: talk to one oracle directly, streamed token by token."""
@@ -689,6 +769,7 @@ def stream(run_id: str) -> Response:
 
 
 def main() -> None:
+    triggers_module.start_daemon(_triggers(), _fire_trigger)
     port = int(os.environ.get("SANCTUM_STUDIO_PORT", "7457"))
     host = os.environ.get("SANCTUM_STUDIO_HOST", "127.0.0.1")
     print(f"Sanctum Studio -> http://{host}:{port}")
