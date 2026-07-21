@@ -3,78 +3,155 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sanctum Studio</title>
+<title>SANCTUM://STUDIO</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+<div id="scanlines" aria-hidden="true"></div>
 
 <header id="topbar">
-  <span class="brand">SANC<b>TUM</b> <span class="studio">studio</span></span>
-  <input id="ritual-name" type="text" spellcheck="false" title="Ritual name">
+  <span class="brand glitch" data-text="SANCTUM://STUDIO">SANCTUM://STUDIO</span>
+  <nav id="tabs">
+    <button id="tab-dashboard" class="tab active">DASHBOARD</button>
+    <button id="tab-editor" class="tab">RITE EDITOR</button>
+  </nav>
   <div class="spacer"></div>
-  <select id="examples" title="Load an example"><option value="">Examples…</option></select>
-  <button id="btn-new" title="Empty canvas">New</button>
-  <button id="btn-load" title="Load a spec JSON file">Open</button>
-  <button id="btn-save" title="Download the spec as JSON">Save</button>
-  <span class="sep"></span>
-  <button id="btn-validate">Validate</button>
-  <button id="btn-run" class="primary">▶ Run</button>
+  <div id="editor-controls" class="hidden">
+    <input id="ritual-name" type="text" spellcheck="false" title="Ritual name">
+    <select id="examples" title="Load an example"><option value="">EXAMPLES…</option></select>
+    <button id="btn-new" title="Empty canvas">NEW</button>
+    <button id="btn-load" title="Load a spec JSON file">OPEN</button>
+    <button id="btn-save" title="Download the spec as JSON">EXPORT</button>
+    <button id="btn-inscribe" title="Save into the Studio library">INSCRIBE</button>
+    <span class="sep"></span>
+    <button id="btn-validate">VALIDATE</button>
+    <button id="btn-run" class="primary">▶ INVOKE</button>
+  </div>
 </header>
 
-<main>
-  <aside id="palette">
-    <h2>Sigils</h2>
-    <button class="add-node" data-type="oracle">◆ Oracle<span>consult the LLM</span></button>
-    <button class="add-node" data-type="transform">≡ Transform<span>shape the Aether</span></button>
-    <button class="add-node" data-type="spell">✦ Spell<span>cast a tool</span></button>
-    <h2>Grimoire</h2>
-    <div id="spell-list" class="spells"><em>loading…</em></div>
-    <div id="help">
-      <h2>How to</h2>
-      <p>Drag nodes to place them. Drag from a node's <b>right port</b> onto
-      another node to bind an edge; drag from <b>START</b> to choose the
-      entry. Double-click an edge to remove it. Select a node to configure
-      it — or click empty canvas for ritual settings (conduits, limits).</p>
+<!-- ═══════════════════════ DASHBOARD ═══════════════════════ -->
+<main id="view-dashboard">
+  <section id="hero">
+    <pre id="ascii-sigil" aria-hidden="true"></pre>
+    <div id="hero-copy">
+      <div class="overline">// local-first agent orchestration</div>
+      <h1 class="glitch" data-text="THE CHAMBER">THE CHAMBER</h1>
+      <p>Draw the circle. Bind the sigils. Invoke — and watch every
+      superstep of the rite unfold live. Nothing leaves this machine.</p>
+      <div id="grimoire-line" class="term-line">$ probing grimoire…</div>
+      <div class="hero-actions">
+        <button id="btn-open-editor" class="primary">+ DRAW A NEW RITE</button>
+        <button id="btn-refresh">↻ REFRESH</button>
+      </div>
     </div>
-  </aside>
-
-  <section id="canvas-wrap">
-    <svg id="canvas" tabindex="0"></svg>
-    <div id="status"></div>
+    <div id="stat-grid">
+      <div class="stat"><b id="stat-rituals">0</b><span>rites inscribed</span></div>
+      <div class="stat"><b id="stat-runs">0</b><span>invocations</span></div>
+      <div class="stat ok"><b id="stat-manifested">0</b><span>manifested</span></div>
+      <div class="stat bad"><b id="stat-failed">0</b><span>failed</span></div>
+      <div class="stat"><b id="stat-supersteps">0</b><span>supersteps run</span></div>
+      <div class="stat"><b id="stat-spells">0</b><span>spells in grimoire</span></div>
+    </div>
   </section>
 
-  <aside id="props"></aside>
+  <section id="boards">
+    <div class="board">
+      <h2>░▒▓ RITUALS LIBRARY</h2>
+      <div id="library" class="board-body"><div class="empty">// nothing inscribed yet — draw a rite and press INSCRIBE</div></div>
+    </div>
+    <div class="board grow">
+      <h2>░▒▓ INVOCATION LOG</h2>
+      <div id="run-history" class="board-body"><div class="empty">// no invocations recorded</div></div>
+    </div>
+  </section>
 </main>
 
-<footer id="runbar">
-  <div class="col">
-    <h3>Initial Aether <span class="hint">(JSON)</span></h3>
-    <textarea id="run-input" spellcheck="false">{}</textarea>
-  </div>
-  <div class="col">
-    <h3>Oracle</h3>
-    <select id="oracle-kind">
-      <option value="scripted">Scripted (no model — fixed responses)</option>
-      <option value="openai">OpenAI-compatible (llama-server, Ollama /v1…)</option>
-    </select>
-    <div id="oracle-scripted">
-      <textarea id="oracle-script" spellcheck="false"
-        placeholder="One response per line, consumed in order by every oracle sigil call."></textarea>
+<!-- ═══════════════════════ RUN INSPECTOR ═══════════════════════ -->
+<div id="inspector" class="hidden">
+  <div id="inspector-panel">
+    <header>
+      <span id="inspector-title">RUN</span>
+      <div class="spacer"></div>
+      <button id="inspector-trace">OPEN TRACE</button>
+      <button id="inspector-close">✕</button>
+    </header>
+    <div id="inspector-body">
+      <div class="col">
+        <h3>OMEN STREAM</h3>
+        <div id="inspector-omens" class="scroll mono"></div>
+      </div>
+      <div class="col">
+        <h3>FINAL AETHER</h3>
+        <pre id="inspector-aether" class="scroll mono"></pre>
+      </div>
     </div>
-    <div id="oracle-openai" class="hidden">
-      <input id="oracle-url" type="text" value="http://127.0.0.1:8080/v1" title="base_url">
-      <input id="oracle-arcana" type="text" value="local-model" title="model / arcana">
+  </div>
+</div>
+
+<!-- ═══════════════════════ EDITOR ═══════════════════════ -->
+<main id="view-editor" class="hidden">
+  <div id="editor-main">
+    <aside id="palette">
+      <h2>░▒ SIGILS</h2>
+      <button class="add-node" data-type="oracle">◆ ORACLE<span>consult the LLM</span></button>
+      <button class="add-node" data-type="transform">≡ TRANSFORM<span>shape the Aether</span></button>
+      <button class="add-node" data-type="spell">✦ SPELL<span>cast a tool</span></button>
+      <h2>░▒ GRIMOIRE</h2>
+      <div id="spell-list" class="spells"><em>loading…</em></div>
+      <div id="help">
+        <h2>░▒ HOW TO</h2>
+        <p>Drag nodes to place them. Drag from a node's <b>right port</b> onto
+        another node to bind an edge; drag from <b>START</b> to choose the
+        entry. Double-click an edge to sever it. Select a node to configure
+        it — or click empty canvas for ritual settings (conduits, wards,
+        limits).</p>
+      </div>
+    </aside>
+
+    <section id="canvas-wrap">
+      <svg id="canvas" tabindex="0"></svg>
+      <div id="status"></div>
+    </section>
+
+    <aside id="props"></aside>
+  </div>
+
+  <footer id="runbar">
+    <div class="col">
+      <h3>INITIAL AETHER <span class="hint">(json)</span></h3>
+      <textarea id="run-input" spellcheck="false">{}</textarea>
     </div>
-  </div>
-  <div class="col grow">
-    <h3>Run log <span id="superstep-badge"></span></h3>
-    <div id="log"></div>
-  </div>
-  <div class="col grow">
-    <h3>Aether <span class="hint">(live)</span></h3>
-    <pre id="aether-view">—</pre>
-  </div>
-</footer>
+    <div class="col">
+      <h3>ORACLE</h3>
+      <select id="oracle-kind">
+        <option value="scripted">scripted — fixed responses, no model</option>
+        <option value="openai">openai-compatible — llama-server, ollama /v1…</option>
+      </select>
+      <div id="oracle-scripted">
+        <textarea id="oracle-script" spellcheck="false"
+          placeholder="one response per line, consumed in order by every oracle sigil"></textarea>
+      </div>
+      <div id="oracle-openai" class="hidden">
+        <input id="oracle-url" type="text" value="http://127.0.0.1:8080/v1" title="base_url">
+        <input id="oracle-arcana" type="text" value="local-model" title="model / arcana">
+      </div>
+    </div>
+    <div class="col grow">
+      <h3>RUN LOG <span id="superstep-badge"></span></h3>
+      <div id="log"></div>
+    </div>
+    <div class="col grow">
+      <h3>AETHER <span class="hint">(live)</span></h3>
+      <pre id="aether-view">—</pre>
+    </div>
+  </footer>
+</main>
+
+<div id="statusline">
+  <span id="sl-left">SANCTUM STUDIO v0.2 — the chamber is open</span>
+  <span class="spacer"></span>
+  <span id="sl-right">⚑ local-only · no telemetry</span>
+</div>
 
 <script src="/static/app.js"></script>
 </body>

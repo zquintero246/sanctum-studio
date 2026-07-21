@@ -2,13 +2,15 @@
 
 *The ritual chamber, made visible.*
 
-A local-first **visual builder and live run viewer** for
+A local-first **visual builder, live run viewer and dashboard** for
 [sanctum-engine](https://github.com/zquintero246/sanctum-engine): drag
 Sigils onto a canvas, bind edges and conditional routers without writing
-code, then run the Ritual and watch every superstep animate in real time
-— nodes light up as they execute, deltas stream into the log, and the
-Aether updates live. Powered entirely by the engine's public API and its
-Omen stream; no accounts, no telemetry, no external requests.
+code, then invoke the Ritual and watch every superstep animate in real
+time — nodes light up as they execute, deltas stream into the log, and
+the Aether updates live. Every invocation is chronicled locally (SQLite)
+with its full Omen stream and an engine-rendered execution trace. Powered
+entirely by the engine's public API; no accounts, no telemetry, no
+external requests.
 
 ## Quickstart
 
@@ -19,11 +21,14 @@ python -m venv .venv
 # -> http://127.0.0.1:7457
 ```
 
-Open the **Examples…** menu and load `counter-loop`, press **▶ Run**, and
-watch a cyclic graph execute superstep by superstep — no model needed.
-`writer-critic` shows a two-oracle revision loop (scripted responses
-included), and `grimoire-calculator` casts a real Spell from
-[AgentGrimoire](https://github.com/zquintero246/AgentGrimoire).
+You land on the **dashboard**: rites inscribed in the library, the
+invocation log (inspect any past run — full omen stream, final Aether,
+one-click execution trace), and the chamber's stats. Switch to the
+**rite editor**, open the **EXAMPLES…** menu, load `scouts-join`, press
+**▶ INVOKE**, and watch a fan-out converge through a wait-all barrier —
+no model needed. `counter-loop` is the minimal cycle, `writer-critic` a
+two-oracle revision loop, and `grimoire-calculator` casts a real Spell
+from [AgentGrimoire](https://github.com/zquintero246/AgentGrimoire).
 
 ## What you can build without code
 
@@ -32,6 +37,9 @@ included), and `grimoire-calculator` casts a real Spell from
 | **Sigils** | three node types: **Oracle** (consult the LLM with a prompt template), **Spell** (cast a tool from the Grimoire), **Transform** (shape the Aether: templates, literals, loop counters) |
 | **Edges** | drag from a node's right port onto another node; fan-out by drawing several |
 | **Cycles** | switch a node to *conditional router* and add rules (`verdict contains APPROVED → END`, default → `write`) — first match wins |
+| **Joins** | set a node's fan-in to `all`: it becomes a barrier that waits for every static predecessor, even across uneven branches |
+| **Resilience** | per-node timeout, retries with backoff, and an on-error fallback node — failures land in `__errors__`, visible live |
+| **Wards** | regex redaction patterns: matching content is masked to `[REDACTED]` before it touches state, seals or logs |
 | **State** | declare Conduits (channels) with their reducers: `overwrite`, `append`, `add`, `merge_dict` |
 | **Entry** | drag from START; the engine's `recursion_limit` bounds every loop |
 
@@ -50,16 +58,29 @@ checkout). One click adds a preconfigured node.
 
 **Validate** compiles the graph without running it and surfaces the
 engine's own actionable messages (unreachable Sigils, dead ends, unknown
-targets…).
+targets…). **Inscribe** saves the rite into the Studio's library, on
+disk, next to its run history.
+
+## The chronicle
+
+Every invocation is recorded to a local SQLite database
+(`data/history.sqlite3`, override the location with
+`SANCTUM_STUDIO_DATA`): spec snapshot, full Omen stream, outcome, final
+Aether. From the dashboard you can **inspect** any run or open its
+**trace** — the engine's own self-contained HTML viewer
+(`sanctum.omens.tracing.render_trace`): graph layout, superstep timeline,
+per-Sigil deltas and durations. One file, zero external requests.
 
 ## How it works
 
-- The canvas serializes to a small JSON **ritual spec** (save/open it
+- The canvas serializes to a small JSON **ritual spec** (export/open it
   from the toolbar; it also autosaves to localStorage).
 - `studio/interpreter.py` turns a spec into a compiled `Rite` using only
   sanctum's public API (`Ritual`, `AetherSchema`, conduits/reducers,
-  conditional edges). ~250 lines, fully tested.
-- `studio/app.py` (Flask) runs invocations on a worker thread and bridges
+  conditional edges, `SigilPolicy`, `join="all"`, `RedactWard`). Fully
+  tested.
+- `studio/app.py` (Flask) runs invocations on a worker thread, attaches a
+  `TraceRecorder`, chronicles the run (`studio/history.py`), and bridges
   `Rite.astream(mode={"omens","values","tokens"})` to the browser over
   Server-Sent Events; the UI is vanilla JS, no build step.
 
@@ -70,12 +91,16 @@ Run the tests:
 .venv\Scripts\pytest
 ```
 
-## Scope (v0.1) and roadmap
+> **Engine version**: wait-all joins (`join="all"`) need a sanctum-engine
+> newer than 0.2.0 — until 0.3 ships to PyPI, install the engine from
+> source (`pip install -e ../sanctum`). Everything else runs on 0.2.0.
 
-This is deliberately a v0.1: the three node types above, one oracle per
-run, and live visualization. Not yet wired into the UI (the engine
-already supports all of it): per-Sigil resilience policies, Wards,
-Codex-backed pause/resume and time-travel from the canvas, full `summon`
-entities as single nodes (pending the engine's Circle/subgraph feature),
-and trace export. The spec format is the stable seam all of that will
-grow through.
+## Scope (v0.2) and roadmap
+
+v0.2 adds the dashboard + chronicle (run history, inspector, traces), the
+rituals library, wait-all joins, per-node policies and redaction wards —
+and the studio's own visual identity. Still ahead (the engine already
+supports most of it): Codex-backed pause/resume and time-travel from the
+canvas, `summon` entities as single nodes (pending the engine's
+Circle/subgraph feature), and multi-oracle runs. The spec format is the
+stable seam all of that grows through.

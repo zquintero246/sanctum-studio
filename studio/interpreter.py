@@ -13,6 +13,9 @@ Spec format (all keys optional unless noted)::
       "conduits": {"draft": "overwrite", "log": "append", "turns": "add"},
       "sigils": [
         {"id": "think", "type": "oracle", "x": 100, "y": 100,
+         "join": "all",                            # optional wait-all barrier
+         "policy": {"timeout": 30, "retries": 2,   # optional resilience
+                    "on_error": "fallback_sigil"},
          "config": {"role": "system prompt", "prompt": "template with {keys}",
                     "output_key": "draft"}},
         {"id": "cast", "type": "spell",
@@ -29,7 +32,8 @@ Spec format (all keys optional unless noted)::
          "rules": [{"key": "verdict", "op": "contains",
                     "value": "APPROVED", "target": "END"}],
          "default": "revise"}
-      ]
+      ],
+      "wards": {"redact": ["sk-[A-Za-z0-9]+"]}    # optional delta masking
     }
 
 Node types:
@@ -55,9 +59,10 @@ import json
 import re
 from typing import Any
 
-from sanctum import END, AetherSchema, Conduit, Ritual, Tome
+from sanctum import END, AetherSchema, Conduit, Ritual, SigilPolicy, Tome
 from sanctum.aether import add, append, merge_dict, overwrite
 from sanctum.oracle import Oracle
+from sanctum.wards import RedactWard, Ward
 
 REDUCERS = {
     "overwrite": overwrite,
@@ -230,6 +235,39 @@ def validate_spec(spec: dict[str, Any]) -> list[str]:
         if stype == "oracle" and not config.get("prompt"):
             errors.append(f"sigil '{sid}': config.prompt is required")
 
+    known_ids = set(ids)
+    for sigil in sigils:
+        sid = sigil.get("id", "?")
+        join = sigil.get("join", "any")
+        if join not in ("any", "all"):
+            errors.append(f"sigil '{sid}': join must be 'any' or 'all', got '{join}'")
+        policy = sigil.get("policy") or {}
+        timeout = policy.get("timeout")
+        if timeout is not None:
+            try:
+                if float(timeout) <= 0:
+                    errors.append(f"sigil '{sid}': policy.timeout must be > 0")
+            except (TypeError, ValueError):
+                errors.append(f"sigil '{sid}': policy.timeout must be a number")
+        retries = policy.get("retries")
+        if retries is not None:
+            try:
+                if int(retries) < 0:
+                    errors.append(f"sigil '{sid}': policy.retries must be >= 0")
+            except (TypeError, ValueError):
+                errors.append(f"sigil '{sid}': policy.retries must be an integer")
+        fallback = policy.get("on_error")
+        if fallback and fallback not in known_ids:
+            errors.append(
+                f"sigil '{sid}': policy.on_error names unknown sigil '{fallback}'"
+            )
+
+    for pattern in (spec.get("wards", {}) or {}).get("redact", []):
+        try:
+            re.compile(pattern)
+        except re.error as bad:
+            errors.append(f"wards.redact: invalid pattern '{pattern}' ({bad})")
+
     for reducer_key, reducer in spec.get("conduits", {}).items():
         if reducer not in REDUCERS:
             errors.append(
@@ -271,11 +309,24 @@ def validate_spec(spec: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _make_policy(config: dict[str, Any]) -> SigilPolicy | None:
+    """Translate a sigil's optional policy block into a SigilPolicy."""
+    if not config:
+        return None
+    timeout = config.get("timeout")
+    return SigilPolicy(
+        timeout=float(timeout) if timeout is not None else None,
+        retries=int(config.get("retries", 0) or 0),
+        on_error=config.get("on_error") or None,
+    )
+
+
 def build_rite(
     spec: dict[str, Any],
     oracle: Oracle,
     tome: Tome | None = None,
     codex=None,
+    extra_wards: list[Ward] | None = None,
 ):
     """Turn a validated spec into a compiled Rite (public API only)."""
     problems = validate_spec(spec)
@@ -299,7 +350,12 @@ def build_rite(
         "transform": lambda cfg: _make_transform_sigil(cfg, shape),
     }
     for sigil in spec.get("sigils", []):
-        ritual.add_sigil(sigil["id"], factories[sigil["type"]](sigil.get("config", {})))
+        ritual.add_sigil(
+            sigil["id"],
+            factories[sigil["type"]](sigil.get("config", {})),
+            policy=_make_policy(sigil.get("policy") or {}),
+            join=sigil.get("join", "any"),
+        )
 
     for entry in spec.get("entry", []):
         ritual.set_entry_point(entry)
@@ -315,6 +371,14 @@ def build_rite(
             path_map=path_map,
         )
 
+    wards: list[Ward] = []
+    redact_patterns = (spec.get("wards", {}) or {}).get("redact", [])
+    if redact_patterns:
+        wards.append(RedactWard(patterns=redact_patterns))
+    wards.extend(extra_wards or [])
+
     return ritual.compile(
-        recursion_limit=int(spec.get("recursion_limit", 25)), codex=codex
+        recursion_limit=int(spec.get("recursion_limit", 25)),
+        codex=codex,
+        wards=wards or None,
     )

@@ -1,0 +1,74 @@
+{
+  "name": "scouts-join",
+  "recursion_limit": 25,
+  "conduits": {
+    "quest": "overwrite",
+    "lore": "overwrite",
+    "field": "overwrite",
+    "checked": "overwrite",
+    "report": "overwrite"
+  },
+  "sigils": [
+    {
+      "id": "scout_lore",
+      "type": "oracle",
+      "x": 250,
+      "y": 120,
+      "config": {
+        "role": "You are a lore scout. Report in one line.",
+        "prompt": "Scout the archives about: {quest}",
+        "output_key": "lore"
+      }
+    },
+    {
+      "id": "scout_field",
+      "type": "transform",
+      "x": 250,
+      "y": 330,
+      "config": {
+        "template": "field notes on {quest}: seven wax seals observed",
+        "output_key": "field"
+      }
+    },
+    {
+      "id": "verify_field",
+      "type": "transform",
+      "x": 450,
+      "y": 330,
+      "config": {
+        "template": "VERIFIED — {field}",
+        "output_key": "checked"
+      }
+    },
+    {
+      "id": "synthesize",
+      "type": "oracle",
+      "join": "all",
+      "x": 650,
+      "y": 225,
+      "config": {
+        "prompt": "Fuse these findings into one report:\nLORE: {lore}\nFIELD: {checked}",
+        "output_key": "report"
+      }
+    }
+  ],
+  "entry": ["scout_lore", "scout_field"],
+  "edges": [
+    { "source": "scout_lore", "target": "synthesize" },
+    { "source": "scout_field", "target": "verify_field" },
+    { "source": "verify_field", "target": "synthesize" },
+    { "source": "synthesize", "target": "END" }
+  ],
+  "routers": [],
+  "meta": { "start": { "x": 80, "y": 225 }, "end": { "x": 840, "y": 225 } },
+  "demo": {
+    "input": { "quest": "the sealed door" },
+    "oracle": {
+      "kind": "scripted",
+      "script": [
+        "The archives whisper: the door predates the citadel itself.",
+        "REPORT — The door predates the citadel; seven wax seals verified in the field. The synthesis waited for both scouts (join=all)."
+      ]
+    }
+  }
+}
