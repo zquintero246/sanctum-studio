@@ -329,6 +329,24 @@ select option{background:var(--bg2)}
 .chk:hover{color:var(--ink)}
 .chk input{accent-color:var(--blood);width:13px;height:13px;cursor:pointer}
 
+#approval-strip{display:flex;align-items:center;gap:12px;padding:9px 16px;
+  background:rgba(201,155,63,.07);border-top:1px solid var(--amber);flex-shrink:0}
+#approval-icon{color:var(--amber);animation:cursor 1.4s steps(1) infinite}
+#approval-question{color:var(--ink);font-size:12.5px}
+#approval-strip input{flex:1;max-width:340px}
+#inspector-seals-col{max-width:300px}
+#inspector-resume{display:flex;gap:8px;margin-top:8px}
+#inspector-resume textarea{flex:1;height:52px;font-size:11px}
+.seal-row{display:flex;align-items:center;gap:8px;padding:4px 2px;
+  border-bottom:1px dashed var(--line);font-size:11px;cursor:pointer}
+.seal-row:hover{background:rgba(203,196,178,.04)}
+.seal-row .sn{color:var(--bone,#cbc4b2);width:26px}
+.seal-row .si{color:var(--amber)}
+.seal-row .sm{color:var(--faint);font-size:10px}
+.seal-row button{padding:0 6px;font-size:10px;margin-left:auto}
+.seal-row button::before,.seal-row button::after{content:""}
+.node.k-approval .glyph{fill:var(--amber)}
+.run-row .st.paused{color:var(--amber)}
 #runbar-grip{display:flex;align-items:center;gap:7px;padding:3px 14px;
   background:#080606;border-top:1px solid var(--line);color:var(--faint);
   font-size:9.5px;letter-spacing:.22em;cursor:pointer;user-select:none;flex-shrink:0}

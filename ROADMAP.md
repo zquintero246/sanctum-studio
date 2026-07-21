@@ -58,6 +58,12 @@ Legend: ✅ shipped · 🟡 partial · 🔴 planned
    - **Watch trigger**: filesystem glob polling (local-first spirit).
    Engine stays pure — triggers are a Studio concern.
 
+3.5. **Human-in-the-loop + time-travel from the UI** ✅ Studio v0.5 —
+   approval node (engine `interrupt()` + per-run SqliteCodex), amber
+   resume strip, interrupted runs resumable from the chronicle, Seal
+   list per run with resume-from-here (time-travel). Engine 0.4.0 adds
+   interrupt/resume *through Circles* (stable inner invocation ids).
+
 4. **Error rituals** (n8n error workflow) 🟡 (per-sigil `on_error` exists)
    A library-level hook: "when any run of rite X fails, invoke rite Y
    with `{error, aether, run_id}`". Pure Studio feature over the
@@ -65,8 +71,7 @@ Legend: ✅ shipped · 🟡 partial · 🔴 planned
 
 ## Phase after that (scale & ergonomics)
 
-5. **Oracle tokens inside `summon`** 🟡 — writer exists; stream the
-   final no-tools turn through it.
+5. **Oracle tokens inside `summon`** ✅ engine 0.4.0 — `stream_response()` streams content deltas live while accumulating tool calls; the ReAct loop forwards them through the Sigil writer.
 6. **Seal write-behind** 🔴 — background queue, opt-in
    (`codex_mode="write_behind"`), flushed on interrupt/finish.
 7. **Multi-oracle rituals** 🔴 (Studio) — per-node provider override

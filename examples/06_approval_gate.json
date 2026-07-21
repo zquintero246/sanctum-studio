@@ -1,0 +1,60 @@
+{
+  "name": "approval-gate",
+  "recursion_limit": 25,
+  "conduits": {
+    "topic": "overwrite",
+    "draft": "overwrite",
+    "approved": "overwrite",
+    "chronicle": "overwrite"
+  },
+  "sigils": [
+    {
+      "id": "draft",
+      "type": "oracle",
+      "x": 240,
+      "y": 200,
+      "config": {
+        "role": "You are a scribe. Answer in one line.",
+        "prompt": "Draft a proclamation about: {topic}",
+        "output_key": "draft"
+      }
+    },
+    {
+      "id": "gate",
+      "type": "approval",
+      "x": 470,
+      "y": 200,
+      "config": {
+        "question": "Publish this proclamation? — {draft}",
+        "key": "approved"
+      }
+    },
+    {
+      "id": "publish",
+      "type": "transform",
+      "x": 700,
+      "y": 200,
+      "config": {
+        "template": "PUBLISHED ({approved}): {draft}",
+        "output_key": "chronicle"
+      }
+    }
+  ],
+  "entry": ["draft"],
+  "edges": [
+    { "source": "draft", "target": "gate" },
+    { "source": "gate", "target": "publish" },
+    { "source": "publish", "target": "END" }
+  ],
+  "routers": [],
+  "meta": { "start": { "x": 80, "y": 200 }, "end": { "x": 880, "y": 200 } },
+  "demo": {
+    "input": { "topic": "the sealed door" },
+    "oracle": {
+      "kind": "scripted",
+      "script": [
+        "Hear ye: the sealed door shall remain sealed until the seventh dawn."
+      ]
+    }
+  }
+}

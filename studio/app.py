@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from flask import Flask, Response, jsonify, request, send_from_directory
-from sanctum import Tome
+from sanctum import Interrupt, Tome
 from sanctum.omens.tracing import TraceRecorder, render_trace
 from sanctum.oracle import Oracle, ScriptedOracle
 
@@ -182,21 +182,43 @@ def _slug(name: str) -> str:
     return cleaned or "untitled"
 
 
-def _start_run(spec: dict, initial: dict, oracle_cfg: dict) -> str:
-    run_id = uuid.uuid4().hex[:12]
+def _run_codex():
+    """The per-run Seal store (one SQLite file, run_id = invocation_id)."""
+    from sanctum.codex import SqliteCodex
+
+    DATA.mkdir(parents=True, exist_ok=True)
+    return SqliteCodex(DATA / "codices.sqlite3")
+
+
+def _start_run(
+    spec: dict,
+    initial: dict | None,
+    oracle_cfg: dict,
+    *,
+    run_id: str | None = None,
+    updates: dict | None = None,
+    seal_id: str | None = None,
+    previous_omens: list | None = None,
+) -> str:
+    """Launch (or resume, when `initial` is None) one invocation thread."""
+    resuming = initial is None
+    run_id = run_id or uuid.uuid4().hex[:12]
     events: queue.Queue = queue.Queue()
     _RUNS[run_id] = events
     TRACES.mkdir(parents=True, exist_ok=True)
     trace_path = TRACES / f"{run_id}.json"
-    _history().record_start(
-        run_id,
-        spec.get("name", "untitled-ritual"),
-        spec,
-        oracle_cfg.get("kind", "scripted"),
-    )
+    if resuming:
+        _history().mark_running(run_id)
+    else:
+        _history().record_start(
+            run_id,
+            spec.get("name", "untitled-ritual"),
+            spec,
+            oracle_cfg.get("kind", "scripted"),
+        )
 
     def work() -> None:
-        recorded: list[dict[str, Any]] = []
+        recorded: list[dict[str, Any]] = list(previous_omens or [])
         state: dict[str, Any] = {"supersteps": 0, "result": None}
         recorder = TraceRecorder(trace_path)
 
@@ -206,10 +228,18 @@ def _start_run(spec: dict, initial: dict, oracle_cfg: dict) -> str:
 
         async def main() -> None:
             oracle = _build_oracle(oracle_cfg)
-            rite = build_rite(spec, oracle, _load_tome(), extra_wards=[recorder])
-            async for omen in rite.astream(
-                initial, mode={"omens", "values", "tokens"}
-            ):
+            rite = build_rite(
+                spec, oracle, _load_tome(),
+                codex=_run_codex(), extra_wards=[recorder],
+            )
+            stream = rite.astream(
+                None if resuming else initial,
+                invocation_id=run_id,
+                updates=(updates or None) if resuming else None,
+                seal_id=seal_id,
+                mode={"omens", "values", "tokens"},
+            )
+            async for omen in stream:
                 payload = _serialize(omen)
                 if payload["type"] == "SuperstepCompleted":
                     state["supersteps"] = payload.get("superstep", 0)
@@ -225,6 +255,23 @@ def _start_run(spec: dict, initial: dict, oracle_cfg: dict) -> str:
                 supersteps=state["supersteps"],
                 omens=recorded,
                 result=state["result"],
+                trace_path=str(trace_path) if trace_path.exists() else None,
+            )
+        except Interrupt as pause:
+            recorder.flush()
+            push(
+                {
+                    "type": "RunInterrupted",
+                    "sigil": pause.sigil,
+                    "reason": str(pause.reason or ""),
+                }
+            )
+            _history().record_end(
+                run_id,
+                status="interrupted",
+                supersteps=state["supersteps"],
+                omens=recorded,
+                error=str(pause.reason or ""),
                 trace_path=str(trace_path) if trace_path.exists() else None,
             )
         except Exception as error:  # surfaced to the UI, never swallowed
@@ -350,6 +397,53 @@ def runs_delete(run_id: str) -> Response:
                 artifact.unlink()
     _history().delete_run(run_id)
     return jsonify({"ok": True})
+
+
+@app.post("/api/runs/<run_id>/resume")
+def runs_resume(run_id: str) -> Response:
+    """Resume an interrupted run (optionally time-traveling from a Seal)."""
+    record = _history().get_run(run_id)
+    if record is None:
+        return jsonify({"error": f"unknown run '{run_id}'"}), 404
+    if record["status"] == "running":
+        return jsonify({"error": "run is still in progress"}), 409
+    body = request.get_json(force=True, silent=True) or {}
+    _start_run(
+        record["spec"],
+        None,
+        body.get("oracle") or {"kind": "scripted", "script": []},
+        run_id=run_id,
+        updates=body.get("updates") or {},
+        seal_id=body.get("seal_id"),
+        previous_omens=record.get("omens") or [],
+    )
+    return jsonify({"ok": True, "run_id": run_id})
+
+
+@app.get("/api/runs/<run_id>/seals")
+def runs_seals(run_id: str) -> Response:
+    """The run's Seal history — the raw material of time-travel."""
+    import asyncio as _asyncio
+
+    async def load():
+        return await _run_codex().list(run_id)
+
+    seals = _asyncio.run(load())
+    return jsonify(
+        [
+            {
+                "seal_id": seal.seal_id,
+                "superstep": seal.superstep,
+                "timestamp": seal.timestamp,
+                "frontier": list(seal.frontier),
+                "interrupted": bool(seal.metadata.get("interrupted")),
+                "sigil": seal.metadata.get("sigil"),
+                "reason": seal.metadata.get("reason"),
+                "aether": seal.aether,
+            }
+            for seal in seals
+        ]
+    )
 
 
 @app.get("/api/trace/<run_id>")

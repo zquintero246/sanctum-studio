@@ -140,3 +140,12 @@ class History:
             "supersteps": row["supersteps"],
             "avg_duration": round(row["avg_duration"], 3),
         }
+
+    def mark_running(self, run_id: str) -> None:
+        """Reopen a run's record when it is resumed."""
+        with self._connect() as connection:
+            connection.execute(
+                "UPDATE runs SET status = 'running', finished = NULL,"
+                " error = NULL WHERE run_id = ?",
+                (run_id,),
+            )

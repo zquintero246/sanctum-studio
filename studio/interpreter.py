@@ -52,6 +52,10 @@ Node types:
                   the Aether, stdout+stderr land in ``output_key``, a
                   non-zero exit code raises (so retries/on_error apply).
                   ``timeout`` (seconds, default 60) bounds the run.
+- ``approval``  — human-in-the-loop gate: if the Aether key ``key`` is
+                  still empty, the run pauses via the engine's
+                  ``interrupt()`` with the rendered ``question``; resuming
+                  with an update for that key lets the rite continue.
 - ``entity``    — a summoned agent as ONE node (engine ``circle`` over
                   ``summon``): ``spells`` names the Spells bound to this
                   entity (a subset of the Grimoire — its claws), ``role``
@@ -93,7 +97,7 @@ REDUCERS = {
     "merge_dict": merge_dict,
 }
 
-NODE_TYPES = ("oracle", "spell", "transform", "command", "entity")
+NODE_TYPES = ("oracle", "spell", "transform", "command", "entity", "approval")
 
 OPS = ("equals", "not_equals", "contains", "gt", "lt", "exists", "not_exists")
 
@@ -258,6 +262,20 @@ def _make_entity_sigil(config: dict[str, Any], oracle: Oracle, tome: Tome, shape
     )
 
 
+def _make_approval_sigil(config: dict[str, Any]):
+    key = config.get("key") or "approved"
+    question = config.get("question", "Approve?")
+
+    def sigil(aether):
+        from sanctum import interrupt
+
+        if aether.get(key) not in (None, ""):
+            return {}
+        interrupt(render(question, aether))
+
+    return sigil
+
+
 def _check(rule: dict[str, Any], aether: dict[str, Any]) -> bool:
     key, op = rule.get("key", ""), rule.get("op", "exists")
     present = key in aether
@@ -316,7 +334,7 @@ def validate_spec(spec: dict[str, Any]) -> list[str]:
             )
             continue
         config = sigil.get("config", {})
-        if not config.get("output_key"):
+        if stype != "approval" and not config.get("output_key"):
             errors.append(f"sigil '{sid}': config.output_key is required")
         if stype == "spell" and not config.get("spell"):
             errors.append(f"sigil '{sid}': config.spell must name a Spell")
@@ -329,6 +347,14 @@ def validate_spec(spec: dict[str, Any]) -> list[str]:
                 errors.append(f"sigil '{sid}': config.prompt is required")
             if not isinstance(config.get("spells", []), list):
                 errors.append(f"sigil '{sid}': config.spells must be a list")
+        if stype == "approval":
+            gate_key = config.get("key") or "approved"
+            conduits = spec.get("conduits", {})
+            if conduits and gate_key not in conduits:
+                errors.append(
+                    f"sigil '{sid}': declare a conduit for '{gate_key}' so the "
+                    "resume update can reach it"
+                )
 
     known_ids = set(ids)
     for sigil in sigils:
@@ -445,6 +471,7 @@ def build_rite(
         "transform": lambda cfg: _make_transform_sigil(cfg, shape),
         "command": lambda cfg: _make_command_sigil(cfg, shape),
         "entity": lambda cfg: _make_entity_sigil(cfg, oracle, tome or Tome(), shape),
+        "approval": lambda cfg: _make_approval_sigil(cfg),
     }
     for sigil in spec.get("sigils", []):
         config = sigil.get("config", {})

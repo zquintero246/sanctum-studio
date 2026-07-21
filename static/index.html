@@ -203,6 +203,14 @@
         <h3 data-i18n="insp.aether">FINAL AETHER</h3>
         <pre id="inspector-aether" class="scroll mono"></pre>
       </div>
+      <div class="col" id="inspector-seals-col">
+        <h3 data-i18n="insp.seals">SEALS — TIME-TRAVEL</h3>
+        <div id="inspector-seals" class="scroll mono"></div>
+        <div id="inspector-resume">
+          <textarea id="inspector-updates" spellcheck="false" placeholder='{"approved": true}'></textarea>
+          <button id="inspector-resume-btn" class="primary" data-i18n="hitl.resume">RESUME</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -217,6 +225,7 @@
       <button class="add-node" data-type="spell">✦ SPELL<span data-i18n="pal.spell">cast a tool</span></button>
       <button class="add-node" data-type="command">$ COMMAND<span data-i18n="pal.command">run a shell command</span></button>
       <button class="add-node" data-type="entity">☩ ENTITY<span data-i18n="pal.entity">summon an agent with bound spells</span></button>
+      <button class="add-node" data-type="approval">✋ APPROVAL<span data-i18n="pal.approval">pause for a human verdict</span></button>
       <details id="pal-grimoire" open>
         <summary><span class="deco">░▒</span> <span data-i18n="pal.grimoire">GRIMOIRE</span></summary>
         <div id="spell-list" class="spells"><em>…</em></div>
@@ -240,6 +249,12 @@
     <aside id="props"></aside>
   </div>
 
+  <div id="approval-strip" class="hidden">
+    <span id="approval-icon">✋</span>
+    <span id="approval-question"></span>
+    <input id="approval-value" type="text" spellcheck="false">
+    <button id="approval-resume" class="primary" data-i18n="hitl.resume">RESUME</button>
+  </div>
   <div id="runbar-grip" title="toggle"><span id="runbar-grip-arrow">▾</span> <span data-i18n="run.bar">INVOCATION BAR</span></div>
   <footer id="runbar">
     <div class="col">

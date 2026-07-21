@@ -226,3 +226,50 @@ def test_webhook_invokes_a_library_rite():
         assert client.post("/hook/nope.json", json={}).status_code == 404
     finally:
         client.delete(f"/api/rituals/{saved['file']}")
+
+
+def test_approval_gate_pauses_and_resumes_via_api(tmp_path):
+    import json as _json
+    import time as _time
+    from pathlib import Path as _Path
+
+    from studio.app import app
+
+    client = app.test_client()
+    spec = _json.loads(
+        (_Path(__file__).resolve().parents[1] / "examples" / "06_approval_gate.json")
+        .read_text(encoding="utf-8")
+    )
+    demo = spec["demo"]
+    started = client.post(
+        "/api/run",
+        json={"spec": spec, "input": demo["input"], "oracle": demo["oracle"]},
+    ).get_json()
+    run_id = started["run_id"]
+
+    def wait_status(*wanted):
+        for _ in range(60):
+            record = client.get(f"/api/runs/{run_id}").get_json()
+            if record.get("status") in wanted:
+                return record
+            _time.sleep(0.1)
+        raise AssertionError(f"run never reached {wanted}: {record.get('status')}")
+
+    paused = wait_status("interrupted")
+    assert "Publish this proclamation" in (paused["error"] or "")
+
+    seals = client.get(f"/api/runs/{run_id}/seals").get_json()
+    assert seals and seals[-1]["interrupted"] is True
+    assert seals[-1]["sigil"] == "gate"
+
+    resumed = client.post(
+        f"/api/runs/{run_id}/resume",
+        json={"updates": {"approved": "yes"}, "oracle": demo["oracle"]},
+    ).get_json()
+    assert resumed["ok"]
+
+    done = wait_status("manifested")
+    assert done["result"]["chronicle"].startswith("PUBLISHED (yes):")
+    # The omen stream spans both legs of the run: pause AND manifestation.
+    types = [omen["type"] for omen in done["omens"]]
+    assert "RunInterrupted" in types and "RiteManifested" in types

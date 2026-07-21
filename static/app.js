@@ -116,6 +116,17 @@ const STR = {
     "props.outanswer": "Write final answer to key",
     "props.entitynote": "The entity is a full agent in ONE node: it thinks, casts its bound spells and answers — the inner loop is echoed to the run log.",
     "run.bar": "INVOCATION BAR",
+    "pal.approval": "pause for a human verdict",
+    "props.question": "Question — use {aether_keys}",
+    "props.gatekey": "Wait for Aether key",
+    "props.approvalnote": "When the key is still empty, the rite PAUSES (engine interrupt) and a Seal is written. Answer from the amber strip — or later, from the chronicle — and the rite resumes exactly where it stopped.",
+    "hitl.resume": "RESUME",
+    "hitl.paused": (sigil, reason) => `⏸ paused at ${sigil}: ${reason}`,
+    "hitl.resumed": "the rite stirs again…",
+    "insp.seals": "SEALS — TIME-TRAVEL",
+    "insp.noseals": "// no seals recorded",
+    "insp.travel": "resume here",
+    "runs.resume": "resume",
     "orc.chat": "commune",
     "trg.title": "TRIGGERS", "trg.min": "min",
     "trg.hooknote": "Cron fires from the Studio itself. Any library rite is also webhook-invokable: POST /hook/<file> with the initial Aether as JSON body.",
@@ -248,6 +259,17 @@ const STR = {
     "props.outanswer": "Escribir respuesta final en la clave",
     "props.entitynote": "La entidad es un agente completo en UN nodo: piensa, lanza sus spells ligados y responde — el loop interno se refleja en el registro.",
     "run.bar": "BARRA DE INVOCACIÓN",
+    "pal.approval": "pausa para un veredicto humano",
+    "props.question": "Pregunta — usa {claves_del_aether}",
+    "props.gatekey": "Esperar la clave del Aether",
+    "props.approvalnote": "Mientras la clave esté vacía, el rito se PAUSA (interrupt del motor) y se escribe un Seal. Responde desde la franja ámbar — o después, desde la crónica — y el rito reanuda exactamente donde quedó.",
+    "hitl.resume": "REANUDAR",
+    "hitl.paused": (sigil, reason) => `⏸ pausado en ${sigil}: ${reason}`,
+    "hitl.resumed": "el rito despierta de nuevo…",
+    "insp.seals": "SEALS — TIME-TRAVEL",
+    "insp.noseals": "// sin seals registrados",
+    "insp.travel": "reanudar aquí",
+    "runs.resume": "reanudar",
     "orc.chat": "comulgar",
     "trg.title": "TRIGGERS", "trg.min": "min",
     "trg.hooknote": "El cron dispara desde el propio Studio. Todo rito de la biblioteca también es invocable por webhook: POST /hook/<archivo> con el Aether inicial como body JSON.",
@@ -299,7 +321,7 @@ function applyLang() {
 /* ------------------------------------------------------------ state */
 
 const NODE_W = 150, NODE_H = 56, GRID = 13;
-const GLYPHS = { oracle: "◆", spell: "✦", transform: "≡", command: "$", entity: "☩" };
+const GLYPHS = { oracle: "◆", spell: "✦", transform: "≡", command: "$", entity: "☩", approval: "✋" };
 
 let spec = null;            // the ritual spec being edited
 let selected = null;        // node id | "__META__" | null
@@ -617,7 +639,9 @@ function renderRuns(runs) {
     box.innerHTML = `<div class="empty">${esc(t("runs.empty"))}</div>`;
     return;
   }
-  const glyph = (s) => s === "manifested" ? ["✔", "ok"] : s === "failed" ? ["☠", "bad"] : ["▶", "live"];
+  const glyph = (s) => s === "manifested" ? ["✔", "ok"]
+    : s === "failed" ? ["☠", "bad"]
+    : s === "interrupted" ? ["⏸", "paused"] : ["▶", "live"];
   box.innerHTML = runs.map((r) => {
     const [g, cls] = glyph(r.status);
     const dur = r.finished ? fmtDur(r.finished - r.started) : "…";
@@ -628,7 +652,7 @@ function renderRuns(runs) {
       <span class="rid">${r.run_id}</span>
       <span class="rmeta">${t("runs.steps", r.supersteps)} · ${dur} · ${fmtAgo(r.started)}</span>
       <span class="actions">
-        <button data-inspect="${r.run_id}">${t("runs.inspect")}</button>
+        ${r.status === "interrupted" ? `<button data-inspect="${r.run_id}">${t("runs.resume")}</button>` : `<button data-inspect="${r.run_id}">${t("runs.inspect")}</button>`}
         ${r.has_trace ? `<button data-trace="${r.run_id}">${t("runs.trace")}</button>` : ""}
         <button data-rm="${r.run_id}">✕</button>
       </span>
@@ -1101,6 +1125,7 @@ function omenLine(omen) {
     case "SealWritten": return [t("log.seal", String(omen.seal_id).slice(0, 8)), "info"];
     case "RiteManifested": return [t("log.manifested"), "RiteManifested"];
     case "RunFailed": return [`☠ ${omen.error}: ${omen.message}`, "RunFailed"];
+    case "RunInterrupted": return [t("hitl.paused", omen.sigil, omen.reason), "SigilRetried"];
     case "SuperstepCompleted": return null;
     case "CircleEchoed": {
       const line = omenLine(omen.omen || {});
@@ -1129,7 +1154,61 @@ async function openInspector(runId) {
   const traceBtn = $("inspector-trace");
   traceBtn.classList.toggle("hidden", !record.trace_path);
   traceBtn.onclick = () => window.open(`/api/trace/${record.run_id}`, "_blank");
+  loadInspectorSeals(record);
   $("inspector").classList.remove("hidden");
+}
+
+async function loadInspectorSeals(record) {
+  const runId = record.run_id;
+  const box = $("inspector-seals");
+  box.innerHTML = "…";
+  let seals = [];
+  try {
+    seals = await (await fetch(`/api/runs/${runId}/seals`)).json();
+  } catch { /* codex unavailable */ }
+  if (!Array.isArray(seals) || !seals.length) {
+    box.innerHTML = `<div class="t-info">${esc(t("insp.noseals"))}</div>`;
+  } else {
+    box.innerHTML = seals.map((seal, index) => `
+      <div class="seal-row" data-seal="${index}">
+        <span class="sn">#${seal.superstep}</span>
+        ${seal.interrupted ? `<span class="si">⏸ ${esc(short(seal.reason || "", 26))}</span>` : ""}
+        <span class="sm">${new Date(seal.timestamp * 1000).toLocaleTimeString()}</span>
+        <button data-travel="${esc(seal.seal_id)}">${t("insp.travel")}</button>
+      </div>`).join("");
+    box.querySelectorAll(".seal-row").forEach((row) => row.onclick = (event) => {
+      if (event.target.closest("[data-travel]")) return;
+      const seal = seals[Number(row.dataset.seal)];
+      $("inspector-aether").textContent = JSON.stringify(seal.aether, null, 2);
+    });
+    box.querySelectorAll("[data-travel]").forEach((btn) => btn.onclick = async () => {
+      const updates = parseInspectorUpdates();
+      if (updates === undefined) return;
+      const result = await resumeRun(runId, updates, btn.dataset.travel);
+      if (result.error) return status(`✖ ${result.error}`, "err");
+      $("inspector").classList.add("hidden");
+      status(t("hitl.resumed"), "ok");
+      loadDashboard();
+    });
+  }
+  $("inspector-resume-btn").onclick = async () => {
+    const updates = parseInspectorUpdates();
+    if (updates === undefined) return;
+    const result = await resumeRun(runId, updates);
+    if (result.error) return status(`✖ ${result.error}`, "err");
+    $("inspector").classList.add("hidden");
+    status(t("hitl.resumed"), "ok");
+    loadDashboard();
+  };
+}
+
+function parseInspectorUpdates() {
+  try {
+    return JSON.parse($("inspector-updates").value.trim() || "{}");
+  } catch (error) {
+    status(t("st.badjson", error.message), "err");
+    return undefined;
+  }
 }
 
 $("inspector-close").addEventListener("click", () => $("inspector").classList.add("hidden"));
@@ -1547,6 +1626,10 @@ function renderNodeProps(panel, node) {
     body += propInput(t("props.command"), "p-command", config.command, "textarea");
     body += propInput(t("props.cmdtimeout"), "p-cmdtimeout", config.timeout ?? 60);
     body += propInput(t("props.outcmd"), "p-out", config.output_key);
+  } else if (node.type === "approval") {
+    body += propInput(t("props.question"), "p-question", config.question, "textarea");
+    body += propInput(t("props.gatekey"), "p-gatekey", config.key || "approved");
+    body += `<div class="note">${t("props.approvalnote")}</div>`;
   } else if (node.type === "entity") {
     body += propInput(t("props.entityrole"), "p-role", config.role, "textarea");
     body += propInput(t("props.entityprompt"), "p-prompt", config.prompt, "textarea");
@@ -1641,6 +1724,8 @@ function renderNodeProps(panel, node) {
   bind("p-command", (v) => (config.command = v));
   bind("p-cmdtimeout", (v) => (config.timeout = Number(v) || 60));
   bind("p-entloops", (v) => (config.recursion_limit = parseInt(v, 10) || 15));
+  bind("p-question", (v) => (config.question = v));
+  bind("p-gatekey", (v) => (config.key = v.trim() || "approved"));
   panel.querySelectorAll("[data-sbind]").forEach((el) => el.onchange = () => mutate(() => {
     const chosen = new Set(config.spells || []);
     if (el.checked) chosen.add(el.dataset.sbind); else chosen.delete(el.dataset.sbind);
@@ -1762,6 +1847,7 @@ function addNode(type, extra = {}) {
     spell: { spell: extra.spell || (grimoire[0] && grimoire[0].name) || "", arguments: {}, output_key: "result" },
     command: { command: "", timeout: 60, output_key: "output" },
     entity: { role: "", prompt: "", spells: [], output_key: "answer", recursion_limit: 15 },
+    approval: { question: "", key: "approved" },
   };
   const box = svg.getBoundingClientRect();
   const cxv = view.x + (box.width || 900) / view.scale / 2;
@@ -1894,6 +1980,8 @@ async function runRitual() {
   $("log").innerHTML = "";
   $("aether-view").textContent = "—";
   $("superstep-badge").textContent = "";
+  $("approval-strip").classList.add("hidden");
+  pendingApproval = null;
   clearRunMarks();
   render();
 
@@ -1904,6 +1992,58 @@ async function runRitual() {
   });
   const { run_id } = await response.json();
   log(t("log.started", run_id), "info");
+  attachStream(run_id);
+}
+
+let pendingApproval = null;
+
+function showApprovalStrip(runId, sigil, reason) {
+  const node = nodeById(String(sigil || ""));
+  const key = node && node.type === "approval" ? (node.config.key || "approved") : null;
+  pendingApproval = { runId, key };
+  $("approval-question").textContent = reason || sigil;
+  $("approval-value").value = "";
+  $("approval-value").placeholder = key || '{"key": "value"}';
+  $("approval-strip").classList.remove("hidden");
+  $("approval-value").focus();
+}
+
+async function resumeRun(runId, updates, sealId) {
+  const response = await fetch(`/api/runs/${runId}/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ updates, seal_id: sealId || null, oracle: oracleConfig() }),
+  });
+  return response.json();
+}
+
+$("approval-resume").addEventListener("click", async () => {
+  if (!pendingApproval) return;
+  const raw = $("approval-value").value.trim();
+  let updates;
+  if (pendingApproval.key) {
+    let value;
+    try { value = raw === "" ? true : JSON.parse(raw); } catch { value = raw; }
+    updates = { [pendingApproval.key]: value };
+  } else {
+    try { updates = JSON.parse(raw || "{}"); } catch (error) {
+      return status(t("st.badjson", error.message), "err");
+    }
+  }
+  const runId = pendingApproval.runId;
+  $("approval-strip").classList.add("hidden");
+  pendingApproval = null;
+  const result = await resumeRun(runId, updates);
+  if (result.error) return status(`✖ ${result.error}`, "err");
+  log(t("hitl.resumed"), "info");
+  attachStream(runId);
+});
+$("approval-value").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") $("approval-resume").click();
+});
+
+function attachStream(run_id) {
+  if (eventSource) { eventSource.close(); eventSource = null; }
   $("sl-right").textContent = t("sl.invoking", run_id);
   startSpinner();
 
@@ -1964,6 +2104,13 @@ async function runRitual() {
         $("sl-right").textContent = t("sl.done");
         stopSpinner();
         clearRunMarksKeepDone();
+        break;
+      case "RunInterrupted":
+        log(t("hitl.paused", omen.sigil, omen.reason), "SigilRetried");
+        svg.querySelectorAll(".running").forEach((el) => el.classList.remove("running"));
+        $("sl-right").textContent = t("hitl.paused", omen.sigil, short(omen.reason, 60));
+        stopSpinner();
+        showApprovalStrip(run_id, omen.sigil, omen.reason);
         break;
       case "RunFailed":
         log(`☠ ${omen.error}: ${omen.message}`, "RunFailed");
