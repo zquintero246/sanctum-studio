@@ -1,0 +1,30 @@
+{
+  "name": "grimoire-calculator",
+  "recursion_limit": 25,
+  "conduits": {},
+  "sigils": [
+    {
+      "id": "calculate", "type": "spell", "x": 250, "y": 190,
+      "config": {
+        "spell": "calculate",
+        "arguments": { "expression": "{expression}" },
+        "output_key": "result"
+      }
+    },
+    {
+      "id": "report", "type": "transform", "x": 480, "y": 190,
+      "config": {
+        "template": "The result of {expression} is {result}.",
+        "output_key": "summary"
+      }
+    }
+  ],
+  "entry": ["calculate"],
+  "edges": [
+    { "source": "calculate", "target": "report" },
+    { "source": "report", "target": "END" }
+  ],
+  "routers": [],
+  "meta": { "start": { "x": 70, "y": 190 }, "end": { "x": 760, "y": 190 } },
+  "demo": { "input": { "expression": "(2 + 3) * sqrt(16)" } }
+}

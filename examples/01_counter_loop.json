@@ -1,0 +1,26 @@
+{
+  "name": "counter-loop",
+  "recursion_limit": 25,
+  "conduits": { "n": "add", "history": "append" },
+  "sigils": [
+    {
+      "id": "tick", "type": "transform", "x": 250, "y": 150,
+      "config": { "value": 1, "output_key": "n" }
+    },
+    {
+      "id": "chronicle", "type": "transform", "x": 470, "y": 300,
+      "config": { "template": "after tick, n = {n}", "output_key": "history" }
+    }
+  ],
+  "entry": ["tick"],
+  "edges": [{ "source": "tick", "target": "chronicle" }],
+  "routers": [
+    {
+      "source": "chronicle",
+      "rules": [{ "key": "n", "op": "lt", "value": "3", "target": "tick" }],
+      "default": "END"
+    }
+  ],
+  "meta": { "start": { "x": 70, "y": 150 }, "end": { "x": 760, "y": 300 } },
+  "demo": { "input": {} }
+}

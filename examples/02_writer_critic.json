@@ -1,0 +1,53 @@
+{
+  "name": "writer-critic",
+  "recursion_limit": 25,
+  "conduits": { "topic": "overwrite", "draft": "overwrite", "verdict": "overwrite", "log": "append" },
+  "sigils": [
+    {
+      "id": "write", "type": "oracle", "x": 250, "y": 130,
+      "config": {
+        "role": "You are a concise copywriter.",
+        "prompt": "Write ONE short tagline for: {topic}. Previous feedback: {verdict}",
+        "output_key": "draft"
+      }
+    },
+    {
+      "id": "critic", "type": "oracle", "x": 480, "y": 290,
+      "config": {
+        "role": "You are a strict editor. Reply APPROVED if the tagline is good; otherwise give one concrete correction.",
+        "prompt": "Evaluate this tagline: {draft}",
+        "output_key": "verdict"
+      }
+    },
+    {
+      "id": "chronicle", "type": "transform", "x": 250, "y": 290,
+      "config": { "template": "draft: {draft}", "output_key": "log" }
+    }
+  ],
+  "entry": ["write"],
+  "edges": [
+    { "source": "write", "target": "critic" },
+    { "source": "write", "target": "chronicle" },
+    { "source": "chronicle", "target": "END" }
+  ],
+  "routers": [
+    {
+      "source": "critic",
+      "rules": [{ "key": "verdict", "op": "contains", "value": "APPROVED", "target": "END" }],
+      "default": "write"
+    }
+  ],
+  "meta": { "start": { "x": 70, "y": 130 }, "end": { "x": 790, "y": 290 } },
+  "demo": {
+    "input": { "topic": "a local-first engine for AI agents", "verdict": "none yet" },
+    "oracle": {
+      "kind": "scripted",
+      "script": [
+        "Agents on your machine.",
+        "Too generic — evoke the ritual identity and local control.",
+        "Where agents are summoned: local rituals, no clouds.",
+        "APPROVED — precise and on-brand."
+      ]
+    }
+  }
+}
