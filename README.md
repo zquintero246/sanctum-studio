@@ -120,9 +120,8 @@ Run the tests:
 .venv\Scripts\pytest
 ```
 
-> **Engine version**: wait-all joins (`join="all"`) need a sanctum-engine
-> newer than 0.2.0 — until 0.3 ships to PyPI, install the engine from
-> source (`pip install -e ../sanctum`). Everything else runs on 0.2.0.
+> **Engine version**: the Studio needs sanctum-engine **>= 0.3.0**
+> (wait-all joins, Circles, scatter, transcript fixes).
 
 ## Scope (v0.3) and roadmap
 
