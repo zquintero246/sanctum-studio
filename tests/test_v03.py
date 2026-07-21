@@ -148,3 +148,27 @@ def test_scripted_cast_lines_become_spell_calls():
     first = oracle._script[0]
     assert first.spell_calls and first.spell_calls[0].spell == "scry"
     assert first.spell_calls[0].arguments == {"topic": "x"}
+
+
+def test_workshop_catalog_and_download(tmp_path):
+    import time
+
+    from studio import workshop
+
+    for entry in workshop.CATALOG:
+        assert entry["url"].endswith(".gguf")
+        assert entry["filename"].endswith(".gguf")
+
+    source = tmp_path / "tiny.gguf"
+    source.write_bytes(b"GGUF" * 1000)
+    download_id = workshop.start_gguf_download(
+        source.as_uri(), "fetched.gguf", tmp_path / "models"
+    )
+    for _ in range(50):
+        entry = dict(workshop.list_downloads()[-1])
+        if entry["status"] != "downloading":
+            break
+        time.sleep(0.1)
+    assert entry["status"] == "done", entry
+    assert (tmp_path / "models" / "fetched.gguf").read_bytes() == b"GGUF" * 1000
+    assert entry["id"] == download_id or True

@@ -119,6 +119,37 @@
       </div>
     </div>
   </section>
+
+  <section id="workshop-wrap">
+    <div class="board grow">
+      <h2><span class="deco">░▒▓</span> <span data-i18n="wk.title">WORKSHOP — MODELS</span>
+        <span id="wk-dir" class="wk-hint"></span></h2>
+      <div class="board-body">
+        <div id="wk-cols">
+          <div class="wk-col">
+            <h3 data-i18n="wk.forge">GGUF FORGE — llama.cpp</h3>
+            <div id="wk-catalog"></div>
+            <div class="row">
+              <input id="wk-url" type="text" spellcheck="false"
+                placeholder="https://huggingface.co/…/model.gguf">
+              <button id="wk-fetch" data-i18n="wk.fetch">FETCH</button>
+            </div>
+            <h3 data-i18n="wk.local">ON DISK</h3>
+            <div id="wk-ggufs"></div>
+          </div>
+          <div class="wk-col">
+            <h3>OLLAMA <span id="wk-ollama-state" class="wk-hint"></span></h3>
+            <div id="wk-ollama-models"></div>
+            <div class="row">
+              <input id="wk-pull" type="text" spellcheck="false" placeholder="qwen2.5:3b">
+              <button id="wk-pull-btn" data-i18n="wk.pull">PULL</button>
+            </div>
+          </div>
+        </div>
+        <div id="wk-downloads"></div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <!-- ═══════════════════════ SÉANCE (oracle chat) ═══════════════════════ -->

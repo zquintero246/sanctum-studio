@@ -117,6 +117,12 @@ const STR = {
     "props.entitynote": "The entity is a full agent in ONE node: it thinks, casts its bound spells and answers — the inner loop is echoed to the run log.",
     "run.bar": "INVOCATION BAR",
     "orc.chat": "commune",
+    "wk.title": "WORKSHOP — MODELS", "wk.forge": "GGUF FORGE — llama.cpp",
+    "wk.local": "ON DISK", "wk.fetch": "FETCH", "wk.pull": "PULL",
+    "wk.bind": "bind", "wk.have": "✓ on disk", "wk.offline": "daemon offline",
+    "wk.bound": (port) => `Oracle bound on port ${port} — ignite it from the list above.`,
+    "wk.nodisk": "// nothing forged yet",
+    "wk.noollama": "// no models in the daemon",
     "seance.send": "SPEAK", "seance.clear": "CLEAR",
     "seance.ph": "speak to the oracle…",
     "seance.you": "you", "seance.oracle": "the oracle",
@@ -238,6 +244,12 @@ const STR = {
     "props.entitynote": "La entidad es un agente completo en UN nodo: piensa, lanza sus spells ligados y responde — el loop interno se refleja en el registro.",
     "run.bar": "BARRA DE INVOCACIÓN",
     "orc.chat": "comulgar",
+    "wk.title": "TALLER — MODELOS", "wk.forge": "FORJA GGUF — llama.cpp",
+    "wk.local": "EN DISCO", "wk.fetch": "TRAER", "wk.pull": "TRAER",
+    "wk.bind": "ligar", "wk.have": "✓ en disco", "wk.offline": "daemon caído",
+    "wk.bound": (port) => `Oráculo ligado en el puerto ${port} — enciéndelo en la lista de arriba.`,
+    "wk.nodisk": "// aún no hay nada forjado",
+    "wk.noollama": "// el daemon no tiene modelos",
     "seance.send": "HABLAR", "seance.clear": "LIMPIAR",
     "seance.ph": "háblale al oráculo…",
     "seance.you": "tú", "seance.oracle": "el oráculo",
@@ -424,7 +436,7 @@ function showView(which) {
     which === "editor" ? t("sl.editor", spec.name) : t("sl.dashboard");
   if (which === "dashboard") { loadDashboard(); startSigil(); } else stopSigil();
   if (which === "editor") { render(); requestAnimationFrame(updateView); }
-  if (which === "oracles") loadOracles();
+  if (which === "oracles") { loadOracles(); loadWorkshop(); }
 }
 
 $("tab-dashboard").addEventListener("click", () => showView("dashboard"));
@@ -645,6 +657,113 @@ async function loadOracles() {
     btn.onclick = () => openSeance(btn.dataset.pchat));
   refreshOracleSelect();
 }
+
+/* --------------------------------------------------------- workshop */
+
+let workshopTimer = null;
+
+async function loadWorkshop() {
+  let state;
+  try {
+    state = await (await fetch("/api/workshop")).json();
+  } catch {
+    return;
+  }
+  $("wk-dir").textContent = state.models_dir;
+  const have = new Set(state.ggufs.map((g) => g.filename));
+  $("wk-catalog").innerHTML = state.catalog.map((m) => `
+    <div class="wk-row">
+      <span class="wname">◆ ${esc(m.label)}</span>
+      <span class="wmeta">${m.size_gb}GB · ${esc(m.notes)}</span>
+      <span class="spacer"></span>
+      ${have.has(m.filename)
+        ? `<span class="have">${t("wk.have")}</span>`
+        : `<button data-wget="${esc(m.url)}" data-wfile="${esc(m.filename)}">${t("wk.fetch")}</button>`}
+    </div>`).join("");
+  $("wk-ggufs").innerHTML = state.ggufs.length ? state.ggufs.map((g) => `
+    <div class="wk-row">
+      <span class="wname">${esc(g.filename)}</span>
+      <span class="wmeta">${g.size_gb}GB</span>
+      <span class="spacer"></span>
+      <button data-wbind="${esc(g.filename)}">${t("wk.bind")}</button>
+    </div>`).join("") : `<div class="empty">${esc(t("wk.nodisk"))}</div>`;
+  const ollama = state.ollama || {};
+  $("wk-ollama-state").textContent = ollama.models
+    ? ollama.base_url
+    : `${ollama.base_url} — ${t("wk.offline")}`;
+  $("wk-ollama-models").innerHTML = ollama.models
+    ? (ollama.models.length ? ollama.models.map((m) => `
+        <div class="wk-row"><span class="wname">◆ ${esc(m)}</span></div>`).join("")
+      : `<div class="empty">${esc(t("wk.noollama"))}</div>`)
+    : `<div class="empty">// ${esc(t("wk.offline"))}</div>`;
+  renderDownloads(state.downloads);
+
+  $("wk-catalog").querySelectorAll("[data-wget]").forEach((btn) => btn.onclick = async () => {
+    await fetch("/api/workshop/gguf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: btn.dataset.wget, filename: btn.dataset.wfile }),
+    });
+    pollWorkshop();
+  });
+  $("wk-ggufs").querySelectorAll("[data-wbind]").forEach((btn) => btn.onclick = async () => {
+    const result = await (await fetch("/api/workshop/bind", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: btn.dataset.wbind }),
+    })).json();
+    status(result.ok ? t("wk.bound", result.port) : `✖ ${result.error}`, result.ok ? "ok" : "err");
+    if (result.ok) loadOracles();
+  });
+}
+
+function renderDownloads(downloads) {
+  $("wk-downloads").innerHTML = (downloads || []).map((d) => {
+    const pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
+    const label = d.status === "failed" ? `☠ ${d.error}` :
+      d.status === "done" ? "✓" : `${pct}% · ${(d.done / 1e9).toFixed(2)}GB`;
+    return `<div class="dl-row ${d.status}">
+      <span>${d.kind === "ollama" ? "◈" : "◆"} ${esc(d.label)} — ${esc(label)}</span>
+      <div class="dlbar ${d.status}"><b style="width:${d.status === "done" ? 100 : pct}%"></b></div>
+    </div>`;
+  }).join("");
+  const active = (downloads || []).some((d) => d.status === "downloading");
+  if (active && !workshopTimer) workshopTimer = setInterval(pollWorkshop, 1500);
+  if (!active && workshopTimer) { clearInterval(workshopTimer); workshopTimer = null; }
+}
+
+async function pollWorkshop() {
+  try {
+    const state = await (await fetch("/api/workshop")).json();
+    renderDownloads(state.downloads);
+  } catch { /* backend gone; the poller will stop on next tick */ }
+}
+
+$("wk-fetch").addEventListener("click", async () => {
+  const url = $("wk-url").value.trim();
+  if (!url) return;
+  const result = await (await fetch("/api/workshop/gguf", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  })).json();
+  if (!result.ok) return status(`✖ ${result.error}`, "err");
+  $("wk-url").value = "";
+  pollWorkshop();
+});
+
+$("wk-pull-btn").addEventListener("click", async () => {
+  const model = $("wk-pull").value.trim();
+  if (!model) return;
+  const result = await (await fetch("/api/workshop/ollama/pull", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model }),
+  })).json();
+  if (!result.ok) return status(`✖ ${result.error}`, "err");
+  $("wk-pull").value = "";
+  pollWorkshop();
+});
 
 /* ----------------------------------------------------------- séance */
 

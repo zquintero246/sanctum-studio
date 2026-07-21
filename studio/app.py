@@ -32,6 +32,7 @@ from sanctum import Tome
 from sanctum.omens.tracing import TraceRecorder, render_trace
 from sanctum.oracle import Oracle, ScriptedOracle
 
+from studio import workshop
 from studio.history import History
 from studio.interpreter import build_rite, validate_spec
 from studio.providers import Providers
@@ -388,6 +389,125 @@ def providers_start(provider_id: str) -> Response:
 @app.post("/api/providers/<provider_id>/stop")
 def providers_stop(provider_id: str) -> Response:
     return jsonify(_providers().stop(provider_id))
+
+
+def _models_dir() -> Path:
+    """Where GGUFs live: saved setting, else inferred, else data/models."""
+    settings = DATA / "settings.json"
+    if settings.is_file():
+        saved = json.loads(settings.read_text(encoding="utf-8")).get("models_dir")
+        if saved:
+            return Path(saved)
+    for item in _providers().list():
+        if item["kind"] == "llamacpp" and item.get("model_path"):
+            return Path(item["model_path"]).parent
+    return DATA / "models"
+
+
+def _ollama_url() -> str:
+    for item in _providers().list():
+        if item["kind"] == "ollama":
+            return item["base_url"]
+    return "http://127.0.0.1:11434"
+
+
+@app.get("/api/workshop")
+def workshop_state() -> Response:
+    models_dir = _models_dir()
+    ggufs = sorted(
+        ({"filename": p.name, "size_gb": round(p.stat().st_size / 1e9, 2)}
+         for p in models_dir.glob("*.gguf")
+         if p.stat().st_size >= 100e6),  # skip vocab/test stubs
+        key=lambda item: item["filename"],
+    ) if models_dir.is_dir() else []
+    ollama = {"base_url": _ollama_url(), "models": None, "error": None}
+    try:
+        import urllib.request as _url
+
+        with _url.urlopen(ollama["base_url"].rstrip("/") + "/api/tags", timeout=4) as r:
+            ollama["models"] = [m["name"] for m in json.loads(r.read()).get("models", [])]
+    except Exception as error:
+        ollama["error"] = f"{type(error).__name__}"
+    return jsonify(
+        {
+            "catalog": workshop.CATALOG,
+            "downloads": workshop.list_downloads(),
+            "models_dir": str(models_dir),
+            "ggufs": ggufs,
+            "ollama": ollama,
+        }
+    )
+
+
+@app.post("/api/workshop/dir")
+def workshop_dir() -> Response:
+    body = request.get_json(force=True)
+    target = (body.get("models_dir") or "").strip()
+    if not target:
+        return jsonify({"ok": False, "error": "models_dir is required"}), 400
+    (DATA).mkdir(parents=True, exist_ok=True)
+    (DATA / "settings.json").write_text(
+        json.dumps({"models_dir": target}), encoding="utf-8"
+    )
+    return jsonify({"ok": True})
+
+
+@app.post("/api/workshop/gguf")
+def workshop_gguf() -> Response:
+    body = request.get_json(force=True)
+    url = (body.get("url") or "").strip()
+    filename = (body.get("filename") or url.rsplit("/", 1)[-1]).strip()
+    if not url or not filename.endswith(".gguf"):
+        return jsonify({"ok": False, "error": "need a URL to a .gguf file"}), 400
+    download_id = workshop.start_gguf_download(url, filename, _models_dir())
+    return jsonify({"ok": True, "id": download_id})
+
+
+@app.post("/api/workshop/ollama/pull")
+def workshop_ollama_pull() -> Response:
+    body = request.get_json(force=True)
+    model = (body.get("model") or "").strip()
+    if not model:
+        return jsonify({"ok": False, "error": "model is required"}), 400
+    download_id = workshop.start_ollama_pull(
+        body.get("base_url") or _ollama_url(), model
+    )
+    return jsonify({"ok": True, "id": download_id})
+
+
+@app.post("/api/workshop/bind")
+def workshop_bind() -> Response:
+    """Turn a downloaded GGUF into a llamacpp provider, one click."""
+    body = request.get_json(force=True)
+    filename = (body.get("filename") or "").strip()
+    model_path = _models_dir() / filename
+    if not model_path.is_file():
+        return jsonify({"ok": False, "error": f"{filename} not found"}), 400
+    server_path = next(
+        (item["server_path"] for item in _providers().list()
+         if item["kind"] == "llamacpp" and item.get("server_path")),
+        None,
+    )
+    if not server_path:
+        return jsonify(
+            {"ok": False,
+             "error": "no llama-server known yet — bind one llamacpp oracle manually first"}
+        ), 400
+    used = {item["port"] for item in _providers().list()}
+    port = next(p for p in range(8081, 8200) if p not in used)
+    item = _providers().save(
+        {
+            "kind": "llamacpp",
+            "name": model_path.stem,
+            "arcana": model_path.stem,
+            "server_path": server_path,
+            "model_path": str(model_path),
+            "port": port,
+            "ngl": 99,
+            "ctx": 8192,
+        }
+    )
+    return jsonify({"ok": True, "id": item["id"], "port": port})
 
 
 @app.post("/api/chat")

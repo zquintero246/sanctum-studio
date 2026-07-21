@@ -197,6 +197,31 @@ select option{background:var(--bg2)}
 .prov-card .verdict.ok{color:var(--phos)}
 .prov-card .verdict.err{color:#ff8a76}
 
+/* ---- workshop ---- */
+#workshop-wrap{margin-top:22px}
+.wk-hint{color:var(--faint);font-size:10px;letter-spacing:.06em;
+  text-transform:none;margin-left:10px}
+#wk-cols{display:flex;gap:26px;align-items:flex-start}
+.wk-col{flex:1;min-width:0}
+.wk-col h3{color:var(--dim);font-size:10.5px;letter-spacing:.2em;
+  margin:14px 0 8px;font-weight:normal}
+.wk-col h3:first-child{margin-top:0}
+.wk-col .row{display:flex;gap:6px;margin-top:8px}
+.wk-col .row input{flex:1;min-width:0}
+.wk-row{display:flex;align-items:center;gap:10px;padding:6px 8px;
+  border-bottom:1px dashed var(--line);font-size:12px}
+.wk-row .wname{color:var(--ink)}
+.wk-row .wmeta{color:var(--faint);font-size:10.5px}
+.wk-row .spacer{flex:1}
+.wk-row button{padding:2px 8px;font-size:10.5px}
+.wk-row .have{color:var(--phos);font-size:10.5px}
+.dl-row{margin-top:10px;font-size:11px;color:var(--dim)}
+.dlbar{height:6px;background:var(--bg2);border:1px solid var(--line2);
+  margin-top:4px;position:relative;overflow:hidden}
+.dlbar b{position:absolute;inset:0;background:var(--blood-dim);width:0%}
+.dlbar.done b{background:var(--phos-dim)}
+.dl-row.failed{color:#ff8a76}
+
 /* ---- séance (oracle chat) ---- */
 #seance{position:fixed;inset:0;background:rgba(2,2,2,.8);z-index:70;
   display:flex;align-items:center;justify-content:center}
