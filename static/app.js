@@ -502,6 +502,36 @@ document.querySelectorAll("[data-nav]").forEach((btn) =>
   btn.addEventListener("click", () => showView(btn.dataset.nav)));
 $("btn-open-editor").addEventListener("click", () => showView("editor"));
 $("btn-refresh").addEventListener("click", () => refreshCurrentView());
+
+/* ----------------------------------------------- collapsible sidebars */
+
+function applyPanelStates() {
+  $("sidebar").classList.toggle("collapsed",
+    localStorage.getItem("studio-side-collapsed") === "1");
+  $("side-collapse").textContent =
+    $("sidebar").classList.contains("collapsed") ? "»" : "«";
+  $("palette").classList.toggle("hidden",
+    localStorage.getItem("studio-palette-hidden") === "1");
+  $("props").classList.toggle("hidden",
+    localStorage.getItem("studio-props-hidden") === "1");
+  $("toggle-palette").textContent =
+    $("palette").classList.contains("hidden") ? "▸" : "◂";
+  $("toggle-props").textContent =
+    $("props").classList.contains("hidden") ? "◂" : "▸";
+}
+
+function bindPanelToggle(buttonId, storageKey) {
+  $(buttonId).addEventListener("click", () => {
+    const active = localStorage.getItem(storageKey) === "1";
+    localStorage.setItem(storageKey, active ? "" : "1");
+    applyPanelStates();
+    requestAnimationFrame(updateView);
+  });
+}
+bindPanelToggle("side-collapse", "studio-side-collapsed");
+bindPanelToggle("toggle-palette", "studio-palette-hidden");
+bindPanelToggle("toggle-props", "studio-props-hidden");
+
 $("btn-lang").addEventListener("click", () => {
   lang = lang === "es" ? "en" : "es";
   localStorage.setItem("studio-lang", lang);
@@ -2305,6 +2335,7 @@ let bootView = "dashboard";
   const saved = localStorage.getItem("sanctum-studio-spec");
   spec = saved ? { ...freshSpec(), ...JSON.parse(saved) } : freshSpec();
   applyLang();
+  applyPanelStates();
   bootSequence();
   if (localStorage.getItem("studio-runbar-hidden")) {
     $("runbar").classList.add("hidden");
