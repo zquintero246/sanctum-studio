@@ -116,6 +116,10 @@ const STR = {
     "props.outanswer": "Write final answer to key",
     "props.entitynote": "The entity is a full agent in ONE node: it thinks, casts its bound spells and answers — the inner loop is echoed to the run log.",
     "run.bar": "INVOCATION BAR",
+    "orc.chat": "commune",
+    "seance.send": "SPEAK", "seance.clear": "CLEAR",
+    "seance.ph": "speak to the oracle…",
+    "seance.you": "you", "seance.oracle": "the oracle",
     "boot.lines": ["> opening the sanctum…", "> binding the grimoire…",
       "> tracing the circle…", "> the chamber is ready."],
     "boot.skip": "[ click to skip ]",
@@ -233,6 +237,10 @@ const STR = {
     "props.outanswer": "Escribir respuesta final en la clave",
     "props.entitynote": "La entidad es un agente completo en UN nodo: piensa, lanza sus spells ligados y responde — el loop interno se refleja en el registro.",
     "run.bar": "BARRA DE INVOCACIÓN",
+    "orc.chat": "comulgar",
+    "seance.send": "HABLAR", "seance.clear": "LIMPIAR",
+    "seance.ph": "háblale al oráculo…",
+    "seance.you": "tú", "seance.oracle": "el oráculo",
     "boot.lines": ["> abriendo el sanctum…", "> ligando el grimorio…",
       "> trazando el círculo…", "> la cámara está lista."],
     "boot.skip": "[ clic para saltar ]",
@@ -596,6 +604,7 @@ async function loadOracles() {
         <div class="purl">${esc(providerLine(p))}</div>
         <div class="actions">
           <button data-ptest="${p.id}">${t("orc.test")}</button>
+          <button data-pchat="${p.id}">${t("orc.chat")}</button>
           ${p.kind === "llamacpp" ? (p.running
             ? `<button data-pstop="${p.id}">${t("orc.stop")}</button>`
             : `<button data-pstart="${p.id}">${t("orc.start")}</button>`) : ""}
@@ -632,8 +641,94 @@ async function loadOracles() {
     await fetch(`/api/providers/${btn.dataset.pdel}`, { method: "DELETE" });
     loadOracles();
   });
+  box.querySelectorAll("[data-pchat]").forEach((btn) =>
+    btn.onclick = () => openSeance(btn.dataset.pchat));
   refreshOracleSelect();
 }
+
+/* ----------------------------------------------------------- séance */
+
+let seanceProvider = null;
+let seanceMessages = [];
+
+function seanceBubble(cls, who, text) {
+  const log = $("seance-log");
+  const bubble = document.createElement("div");
+  bubble.className = `msg ${cls}`;
+  const label = document.createElement("span");
+  label.className = "who";
+  label.textContent = who;
+  bubble.appendChild(label);
+  bubble.appendChild(document.createTextNode(text));
+  log.appendChild(bubble);
+  log.scrollTop = log.scrollHeight;
+  return bubble;
+}
+
+function openSeance(providerId) {
+  const p = providersCache.find((x) => x.id === providerId);
+  if (!p) return;
+  seanceProvider = p;
+  seanceMessages = [];
+  $("seance-log").innerHTML = "";
+  $("seance-title").textContent = `SÉANCE — ${p.name}`;
+  $("seance-arcana").value = p.arcana || "";
+  $("seance-in").placeholder = t("seance.ph");
+  $("seance").classList.remove("hidden");
+  $("seance-in").focus();
+}
+
+async function seanceSend() {
+  const input = $("seance-in");
+  const text = input.value.trim();
+  if (!text || !seanceProvider) return;
+  input.value = "";
+  seanceMessages.push({ role: "user", content: text });
+  seanceBubble("user", t("seance.you"), text);
+  const bubble = seanceBubble("oracle", `${t("seance.oracle")} · ${seanceProvider.name}`, "…");
+  const response = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      oracle: {
+        kind: "provider",
+        id: seanceProvider.id,
+        arcana: $("seance-arcana").value.trim(),
+      },
+      messages: seanceMessages,
+    }),
+  });
+  const { chat_id } = await response.json();
+  let answer = "";
+  const source = new EventSource(`/api/stream/${chat_id}`);
+  source.onmessage = (message) => {
+    const event = JSON.parse(message.data);
+    if (event.type === "TokenEmitted") {
+      answer += event.token;
+      bubble.childNodes[1].textContent = answer;
+    } else if (event.type === "RunFailed") {
+      bubble.className = "msg err";
+      bubble.childNodes[1].textContent = `☠ ${event.error}: ${event.message}`;
+    }
+    $("seance-log").scrollTop = $("seance-log").scrollHeight;
+  };
+  source.addEventListener("done", () => {
+    source.close();
+    if (answer) seanceMessages.push({ role: "assistant", content: answer });
+  });
+  source.onerror = () => source.close();
+}
+
+$("seance-send").addEventListener("click", seanceSend);
+$("seance-in").addEventListener("keydown", (e) => { if (e.key === "Enter") seanceSend(); });
+$("seance-close").addEventListener("click", () => $("seance").classList.add("hidden"));
+$("seance-clear").addEventListener("click", () => {
+  seanceMessages = [];
+  $("seance-log").innerHTML = "";
+});
+$("seance").addEventListener("click", (e) => {
+  if (e.target === $("seance")) $("seance").classList.add("hidden");
+});
 
 $("orc-kind").addEventListener("change", () => {
   const kind = $("orc-kind").value;

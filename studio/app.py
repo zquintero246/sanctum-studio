@@ -390,6 +390,39 @@ def providers_stop(provider_id: str) -> Response:
     return jsonify(_providers().stop(provider_id))
 
 
+@app.post("/api/chat")
+def chat_start() -> Response:
+    """A séance: talk to one oracle directly, streamed token by token."""
+    body = request.get_json(force=True)
+    oracle_cfg = body.get("oracle") or {}
+    messages = body.get("messages") or []
+    chat_id = uuid.uuid4().hex[:12]
+    events: queue.Queue = queue.Queue()
+    _RUNS[chat_id] = events  # same SSE plumbing as runs
+
+    def work() -> None:
+        async def main() -> None:
+            oracle = _build_oracle(oracle_cfg)
+            async for chunk in oracle.stream_generate(messages):
+                events.put({"type": "TokenEmitted", "token": chunk})
+
+        try:
+            asyncio.run(main())
+        except Exception as error:
+            events.put(
+                {
+                    "type": "RunFailed",
+                    "error": type(error).__name__,
+                    "message": str(error),
+                }
+            )
+        finally:
+            events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+    return jsonify({"chat_id": chat_id})
+
+
 @app.post("/api/console")
 def console() -> Response:
     """One shell command for the UI console. Local tool, local shell.

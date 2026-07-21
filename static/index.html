@@ -121,6 +121,25 @@
   </section>
 </main>
 
+<!-- ═══════════════════════ SÉANCE (oracle chat) ═══════════════════════ -->
+<div id="seance" class="hidden">
+  <div id="seance-panel">
+    <header>
+      <span id="seance-title">SÉANCE</span>
+      <input id="seance-arcana" type="text" spellcheck="false" title="model / arcana">
+      <div class="spacer"></div>
+      <button id="seance-clear" data-i18n="seance.clear">CLEAR</button>
+      <button id="seance-close">✕</button>
+    </header>
+    <div id="seance-log"></div>
+    <div id="seance-line">
+      <span id="seance-prompt">☩</span>
+      <input id="seance-in" type="text" spellcheck="false" autocomplete="off">
+      <button id="seance-send" class="primary" data-i18n="seance.send">SPEAK</button>
+    </div>
+  </div>
+</div>
+
 <!-- ═══════════════════════ RUN INSPECTOR ═══════════════════════ -->
 <div id="inspector" class="hidden">
   <div id="inspector-panel">
