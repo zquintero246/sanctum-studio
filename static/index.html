@@ -20,6 +20,7 @@
   <nav id="tabs">
     <button id="tab-dashboard" class="tab active" data-i18n="tab.dashboard">DASHBOARD</button>
     <button id="tab-editor" class="tab" data-i18n="tab.editor">RITE EDITOR</button>
+    <button id="tab-oracles" class="tab" data-i18n="tab.oracles">ORACLES</button>
   </nav>
   <div class="spacer"></div>
   <div id="editor-controls" class="hidden">
@@ -33,6 +34,7 @@
     <button id="btn-validate" data-i18n="top.validate">VALIDATE</button>
     <button id="btn-run" class="primary" data-i18n="top.invoke">▶ INVOKE</button>
   </div>
+  <button id="btn-console" title="Ctrl+`">⌨</button>
   <button id="btn-lang" title="idioma / language">ES</button>
 </header>
 
@@ -73,6 +75,52 @@
   </section>
 </main>
 
+<!-- ═══════════════════════ ORACLES ═══════════════════════ -->
+<main id="view-oracles" class="hidden">
+  <section id="oracles-wrap">
+    <div class="board grow">
+      <h2><span class="deco">░▒▓</span> <span data-i18n="orc.list">BOUND ORACLES</span></h2>
+      <div id="provider-list" class="board-body"></div>
+    </div>
+    <div class="board" id="orc-form-board">
+      <h2><span class="deco">░▒▓</span> <span data-i18n="orc.add">BIND A NEW ORACLE</span></h2>
+      <div class="board-body" id="orc-form">
+        <label data-i18n="orc.kind">Kind</label>
+        <select id="orc-kind">
+          <option value="openai">openai-compatible — llama-server, vLLM, LM Studio…</option>
+          <option value="ollama">ollama</option>
+          <option value="llamacpp">llama.cpp — local GGUF, launched by the Studio</option>
+        </select>
+        <label data-i18n="orc.name">Name</label>
+        <input id="orc-name" type="text" spellcheck="false">
+        <div id="orc-f-url">
+          <label>base_url</label>
+          <input id="orc-url" type="text" value="http://127.0.0.1:8080/v1" spellcheck="false">
+        </div>
+        <div id="orc-f-key">
+          <label>api_key <span class="hint" data-i18n="orc.optional">(optional)</span></label>
+          <input id="orc-key" type="password">
+        </div>
+        <div id="orc-f-llamacpp" class="hidden">
+          <label>llama-server</label>
+          <input id="orc-server" type="text" placeholder="C:\dev\llama.cpp\llama-server.exe" spellcheck="false">
+          <label>GGUF</label>
+          <input id="orc-model" type="text" placeholder="C:\dev\llama.cpp\models\model.gguf" spellcheck="false">
+          <div class="row">
+            <input id="orc-port" type="text" value="8080" title="port">
+            <input id="orc-ngl" type="text" value="99" title="-ngl (GPU layers)">
+            <input id="orc-ctx" type="text" value="4096" title="context size">
+          </div>
+        </div>
+        <label data-i18n="orc.arcana">Default model (arcana)</label>
+        <input id="orc-arcana" type="text" spellcheck="false">
+        <button id="orc-save" class="primary" data-i18n="orc.bind">BIND</button>
+        <div class="note" data-i18n="orc.note"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
 <!-- ═══════════════════════ RUN INSPECTOR ═══════════════════════ -->
 <div id="inspector" class="hidden">
   <div id="inspector-panel">
@@ -103,6 +151,7 @@
       <button class="add-node" data-type="oracle">◆ ORACLE<span data-i18n="pal.oracle">consult the LLM</span></button>
       <button class="add-node" data-type="transform">≡ TRANSFORM<span data-i18n="pal.transform">shape the Aether</span></button>
       <button class="add-node" data-type="spell">✦ SPELL<span data-i18n="pal.spell">cast a tool</span></button>
+      <button class="add-node" data-type="command">$ COMMAND<span data-i18n="pal.command">run a shell command</span></button>
       <h2><span class="deco">░▒</span> <span data-i18n="pal.grimoire">GRIMOIRE</span></h2>
       <div id="spell-list" class="spells"><em>…</em></div>
       <div id="help">
@@ -142,6 +191,10 @@
         <input id="oracle-url" type="text" value="http://127.0.0.1:8080/v1" title="base_url">
         <input id="oracle-arcana" type="text" value="local-model" title="model / arcana">
       </div>
+      <div id="oracle-provider" class="hidden">
+        <input id="oracle-prov-arcana" type="text" placeholder="model / arcana" spellcheck="false">
+        <div class="note" id="oracle-prov-info"></div>
+      </div>
     </div>
     <div class="col grow">
       <h3><span data-i18n="run.log">RUN LOG</span> <span id="superstep-badge"></span></h3>
@@ -153,6 +206,14 @@
     </div>
   </footer>
 </main>
+
+<div id="console-drawer" class="hidden">
+  <div id="console-out"></div>
+  <div id="console-line">
+    <span id="console-prompt">☠ $</span>
+    <input id="console-in" type="text" spellcheck="false" autocomplete="off">
+  </div>
+</div>
 
 <div id="statusline">
   <span id="sl-skull" aria-hidden="true">☠</span>

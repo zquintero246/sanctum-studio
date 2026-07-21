@@ -14,11 +14,29 @@ external requests.
 
 ## Quickstart
 
+The one-shot launchers create the venv, bind the engine (preferring a
+sibling `../sanctum` checkout) and open the chamber:
+
+```powershell
+.\start.ps1          # Windows
+./start.sh           # Linux / macOS
+# -> http://127.0.0.1:7457
+```
+
+Or with Docker — the image bakes in the engine (from GitHub) and the
+AgentGrimoire spellbook; state persists in a volume:
+
+```sh
+docker compose up --build            # studio only
+docker compose --profile ollama up   # studio + a local Ollama daemon
+```
+
+Manual, if you prefer:
+
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python -m studio.app
-# -> http://127.0.0.1:7457
 ```
 
 You land on the **dashboard**: rites inscribed in the library, the
@@ -36,7 +54,7 @@ from [AgentGrimoire](https://github.com/zquintero246/AgentGrimoire).
 
 | Piece | On the canvas |
 |---|---|
-| **Sigils** | three node types: **Oracle** (consult the LLM with a prompt template), **Spell** (cast a tool from the Grimoire), **Transform** (shape the Aether: templates, literals, loop counters) |
+| **Sigils** | four node types: **Oracle** (consult the LLM with a prompt template), **Spell** (cast a tool from the Grimoire), **Transform** (shape the Aether: templates, literals, loop counters), **Command** (run a shell command, stdout into the Aether — the "Execute Command" of n8n) |
 | **Edges** | drag from a node's right port onto another node; fan-out by drawing several |
 | **Cycles** | switch a node to *conditional router* and add rules (`verdict contains APPROVED → END`, default → `write`) — first match wins |
 | **Joins** | set a node's fan-in to `all`: it becomes a barrier that waits for every static predecessor, even across uneven branches |
@@ -49,10 +67,19 @@ Templates use `{aether_keys}`; JSON braces in prompts survive untouched.
 Writing a single value to an `append` conduit wraps it into a one-entry
 list automatically ("add to the log" just works).
 
-**Oracles**: run against a **Scripted** oracle (fixed responses, one per
-line — deterministic, perfect for designing the flow) or any
-**OpenAI-compatible** endpoint (llama-server, Ollama `/v1`, vLLM,
-LM Studio) by pointing at its base URL.
+**Oracles — plug and play**: the **ORACLES tab** manages inference
+backends without touching a terminal. Bind any **OpenAI-compatible**
+endpoint (llama-server, vLLM, LM Studio), a native **Ollama** daemon, or
+a local **llama.cpp** GGUF — which the Studio itself launches and stops
+(`llama-server` subprocess, log under `data/providers/`). Probe any
+oracle to see its models and latency live, then pick it straight from
+the run bar. Configs live in `data/providers.json`; keys never leave the
+machine. A **Scripted** oracle (fixed responses, one per line) remains
+the deterministic default for designing flows.
+
+**Console**: the `⌨` button (or `` Ctrl+` ``) opens an integrated shell
+drawer — run commands, `cd` around, inspect outputs, without leaving the
+chamber.
 
 **Spells**: the palette lists every Spell found in the Grimoire directory
 (`SANCTUM_STUDIO_GRIMOIRE`, defaulting to a sibling `AgentGrimoire/`
@@ -97,13 +124,17 @@ Run the tests:
 > newer than 0.2.0 — until 0.3 ships to PyPI, install the engine from
 > source (`pip install -e ../sanctum`). Everything else runs on 0.2.0.
 
-## Scope (v0.2) and roadmap
+## Scope (v0.3) and roadmap
 
-v0.2 adds the dashboard + chronicle (run history, inspector, traces), the
-rituals library, wait-all joins, per-node policies and redaction wards —
-and the studio's own necro-terminal identity (boot sequence, animated
-ASCII sigil, ES/EN interface, canvas pan/zoom/fit, undo, grid snap). Still ahead (the engine already
-supports most of it): Codex-backed pause/resume and time-travel from the
-canvas, `summon` entities as single nodes (pending the engine's
-Circle/subgraph feature), and multi-oracle runs. The spec format is the
-stable seam all of that grows through.
+v0.2 added the dashboard + chronicle (run history, inspector, traces),
+the rituals library, wait-all joins, per-node policies and redaction
+wards -- and the studio's own necro-terminal identity (boot sequence,
+animated ASCII sigil, ES/EN interface, canvas pan/zoom/fit, undo, grid
+snap). v0.3 adds the oracles manager (plug-and-play providers, llama.cpp
+lifecycle from the UI), the command node, the integrated console, Docker
+images and one-shot launchers.
+
+The full plan for absorbing what makes n8n and LangGraph powerful --
+Circle/subgraphs, dynamic map-reduce fan-out, webhook/cron triggers,
+error rituals, template gallery -- lives in [ROADMAP.md](./ROADMAP.md).
+The spec format is the stable seam all of it grows through.

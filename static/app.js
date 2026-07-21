@@ -92,6 +92,21 @@ const STR = {
     "props.onerror": "On definitive failure, run",
     "props.fail": "— fail the invocation —",
     "props.duplicate": "Duplicate sigil", "props.remove": "Remove sigil",
+    "tab.oracles": "ORACLES",
+    "orc.list": "BOUND ORACLES", "orc.add": "BIND A NEW ORACLE",
+    "orc.kind": "Kind", "orc.name": "Name", "orc.optional": "(optional)",
+    "orc.arcana": "Default model (arcana)", "orc.bind": "⚭ BIND",
+    "orc.note": "llama.cpp oracles are launched and stopped by the Studio itself — no terminal needed. Everything is stored locally in data/providers.json; keys never leave this machine.",
+    "orc.empty": "// no oracles bound — bind one on the right, then pick it in the run bar",
+    "orc.test": "probe", "orc.start": "ignite", "orc.stop": "extinguish",
+    "orc.models": (n, ms) => `⚡ reachable · ${ms}ms · ${n} model${n === 1 ? "" : "s"}:`,
+    "orc.saved": "Oracle bound.",
+    "orc.started": "llama-server ignited — probe it in a few seconds (first load is slow).",
+    "orc.stopped": "llama-server extinguished.",
+    "pal.command": "run a shell command",
+    "props.command": "Command — use {aether_keys}",
+    "props.cmdtimeout": "Timeout (seconds)",
+    "props.outcmd": "Write output to key",
     "boot.lines": ["> opening the sanctum…", "> binding the grimoire…",
       "> tracing the circle…", "> the chamber is ready."],
     "boot.skip": "[ click to skip ]",
@@ -185,6 +200,21 @@ const STR = {
     "props.onerror": "Si falla en definitiva, ejecutar",
     "props.fail": "— fallar la invocación —",
     "props.duplicate": "Duplicar sigil", "props.remove": "Eliminar sigil",
+    "tab.oracles": "ORÁCULOS",
+    "orc.list": "ORÁCULOS LIGADOS", "orc.add": "LIGAR UN ORÁCULO NUEVO",
+    "orc.kind": "Tipo", "orc.name": "Nombre", "orc.optional": "(opcional)",
+    "orc.arcana": "Modelo por defecto (arcana)", "orc.bind": "⚭ LIGAR",
+    "orc.note": "Los oráculos llama.cpp los enciende y apaga el propio Studio — sin terminal. Todo se guarda localmente en data/providers.json; las claves nunca salen de esta máquina.",
+    "orc.empty": "// no hay oráculos ligados — liga uno a la derecha y elígelo en la barra de invocación",
+    "orc.test": "sondear", "orc.start": "encender", "orc.stop": "apagar",
+    "orc.models": (n, ms) => `⚡ alcanzable · ${ms}ms · ${n} modelo${n === 1 ? "" : "s"}:`,
+    "orc.saved": "Oráculo ligado.",
+    "orc.started": "llama-server encendido — sondéalo en unos segundos (la primera carga es lenta).",
+    "orc.stopped": "llama-server apagado.",
+    "pal.command": "ejecuta un comando de shell",
+    "props.command": "Comando — usa {claves_del_aether}",
+    "props.cmdtimeout": "Timeout (segundos)",
+    "props.outcmd": "Escribir salida en la clave",
     "boot.lines": ["> abriendo el sanctum…", "> ligando el grimorio…",
       "> trazando el círculo…", "> la cámara está lista."],
     "boot.skip": "[ clic para saltar ]",
@@ -221,7 +251,7 @@ function applyLang() {
 /* ------------------------------------------------------------ state */
 
 const NODE_W = 150, NODE_H = 56, GRID = 13;
-const GLYPHS = { oracle: "◆", spell: "✦", transform: "≡" };
+const GLYPHS = { oracle: "◆", spell: "✦", transform: "≡", command: "$" };
 
 let spec = null;            // the ritual spec being edited
 let selected = null;        // node id | "__META__" | null
@@ -358,25 +388,22 @@ function bootSequence() {
 /* ------------------------------------------------------------ views */
 
 function showView(which) {
-  const dashboard = which === "dashboard";
-  $("view-dashboard").classList.toggle("hidden", !dashboard);
-  $("view-editor").classList.toggle("hidden", dashboard);
-  $("editor-controls").classList.toggle("hidden", dashboard);
-  $("tab-dashboard").classList.toggle("active", dashboard);
-  $("tab-editor").classList.toggle("active", !dashboard);
-  $("sl-left").textContent = dashboard ? t("sl.dashboard") : t("sl.editor", spec.name);
-  if (dashboard) {
-    loadDashboard();
-    startSigil();
-  } else {
-    stopSigil();
-    render();
-    requestAnimationFrame(updateView);
+  const views = { dashboard: "view-dashboard", editor: "view-editor", oracles: "view-oracles" };
+  for (const [key, id] of Object.entries(views)) {
+    $(id).classList.toggle("hidden", key !== which);
+    $(`tab-${key}`).classList.toggle("active", key === which);
   }
+  $("editor-controls").classList.toggle("hidden", which !== "editor");
+  $("sl-left").textContent =
+    which === "editor" ? t("sl.editor", spec.name) : t("sl.dashboard");
+  if (which === "dashboard") { loadDashboard(); startSigil(); } else stopSigil();
+  if (which === "editor") { render(); requestAnimationFrame(updateView); }
+  if (which === "oracles") loadOracles();
 }
 
 $("tab-dashboard").addEventListener("click", () => showView("dashboard"));
 $("tab-editor").addEventListener("click", () => showView("editor"));
+$("tab-oracles").addEventListener("click", () => showView("oracles"));
 $("btn-open-editor").addEventListener("click", () => showView("editor"));
 $("btn-refresh").addEventListener("click", () => loadDashboard());
 $("btn-lang").addEventListener("click", () => {
@@ -390,9 +417,6 @@ $("btn-lang").addEventListener("click", () => {
 
 /* ----------------------------------------------------- ascii sigil */
 
-const MINI_SKULL = ["  ___  ", " /o o\\ ", " \\ ^ / ", "  |||  "];
-const MINI_SKULL_BLINK = ["  ___  ", " /- -\\ ", " \\ ^ / ", "  |||  "];
-
 function sigilFrame(tt) {
   const W = 37, H = 19, cx = (W - 1) / 2, cy = (H - 1) / 2, rx = 16, ry = 8.4;
   const grid = Array.from({ length: H }, () => Array(W).fill(" "));
@@ -403,7 +427,7 @@ function sigilFrame(tt) {
   // three rotating spokes, drawn first so the rings write over them
   for (let s = 0; s < 3; s++) {
     const a = tt * 0.9 + (s * 2 * Math.PI) / 3;
-    for (let r = 6; r <= 12; r++)
+    for (let r = 3; r <= 12; r++)
       put(cx + Math.cos(a) * (r / 13) * rx, cy + Math.sin(a) * (r / 13) * ry, "·");
   }
   // inner ring, counter-rotating
@@ -417,12 +441,7 @@ function sigilFrame(tt) {
     const a = (i / litany.length) * 2 * Math.PI + tt * 0.3;
     put(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, litany[i]);
   }
-  // the skull at the heart of the circle — it blinks
-  const skull = Math.floor(tt * 2) % 9 === 0 ? MINI_SKULL_BLINK : MINI_SKULL;
-  skull.forEach((row, r) => {
-    for (let c = 0; c < row.length; c++)
-      if (row[c] !== " ") put(cx - 3 + c, cy - 1.5 + r, row[c]);
-  });
+  put(cx, cy, "✦");
   // dirt: a stray glitch block now and then
   if (Math.random() < 0.3)
     put(Math.random() * W, Math.random() * H, "▓▒░"[Math.floor(Math.random() * 3)]);
@@ -528,6 +547,200 @@ function renderRuns(runs) {
     loadDashboard();
   });
 }
+
+/* ---------------------------------------------------------- oracles */
+
+let providersCache = [];
+
+function providerLine(item) {
+  if (item.kind === "llamacpp") return item.model_path;
+  return item.base_url;
+}
+
+async function loadOracles() {
+  try {
+    providersCache = await (await fetch("/api/providers")).json();
+  } catch {
+    return;
+  }
+  const box = $("provider-list");
+  if (!providersCache.length) {
+    box.innerHTML = `<div class="empty">${esc(t("orc.empty"))}</div>`;
+  } else {
+    box.innerHTML = providersCache.map((p) => `
+      <div class="prov-card" id="prov-${p.id}">
+        <div class="head">
+          <span class="pdot ${p.kind === "llamacpp" ? (p.running ? "on" : "off") : ""}"></span>
+          <span class="pname">◆ ${esc(p.name)}</span>
+          <span class="pkind">${p.kind}</span>
+          ${p.arcana ? `<span class="pkind">${esc(p.arcana)}</span>` : ""}
+        </div>
+        <div class="purl">${esc(providerLine(p))}</div>
+        <div class="actions">
+          <button data-ptest="${p.id}">${t("orc.test")}</button>
+          ${p.kind === "llamacpp" ? (p.running
+            ? `<button data-pstop="${p.id}">${t("orc.stop")}</button>`
+            : `<button data-pstart="${p.id}">${t("orc.start")}</button>`) : ""}
+          <button data-pdel="${p.id}">✕</button>
+        </div>
+        <div class="verdict" id="prov-verdict-${p.id}"></div>
+      </div>`).join("");
+  }
+  box.querySelectorAll("[data-ptest]").forEach((btn) => btn.onclick = async () => {
+    const id = btn.dataset.ptest;
+    const verdict = $(`prov-verdict-${id}`);
+    verdict.className = "verdict";
+    verdict.textContent = "…";
+    const result = await (await fetch(`/api/providers/${id}/test`, { method: "POST" })).json();
+    if (result.ok) {
+      verdict.className = "verdict ok";
+      verdict.textContent = `${t("orc.models", (result.models || []).length, result.latency_ms)}\n${(result.models || []).slice(0, 8).join("\n")}`;
+    } else {
+      verdict.className = "verdict err";
+      verdict.textContent = `✖ ${result.error}`;
+    }
+  });
+  box.querySelectorAll("[data-pstart]").forEach((btn) => btn.onclick = async () => {
+    const result = await (await fetch(`/api/providers/${btn.dataset.pstart}/start`, { method: "POST" })).json();
+    status(result.ok ? t("orc.started") : `✖ ${result.error}`, result.ok ? "ok" : "err");
+    loadOracles();
+  });
+  box.querySelectorAll("[data-pstop]").forEach((btn) => btn.onclick = async () => {
+    await fetch(`/api/providers/${btn.dataset.pstop}/stop`, { method: "POST" });
+    status(t("orc.stopped"), "ok");
+    loadOracles();
+  });
+  box.querySelectorAll("[data-pdel]").forEach((btn) => btn.onclick = async () => {
+    await fetch(`/api/providers/${btn.dataset.pdel}`, { method: "DELETE" });
+    loadOracles();
+  });
+  refreshOracleSelect();
+}
+
+$("orc-kind").addEventListener("change", () => {
+  const kind = $("orc-kind").value;
+  $("orc-f-url").classList.toggle("hidden", kind === "llamacpp");
+  $("orc-f-key").classList.toggle("hidden", kind !== "openai");
+  $("orc-f-llamacpp").classList.toggle("hidden", kind !== "llamacpp");
+  if (kind === "ollama") $("orc-url").value = "http://127.0.0.1:11434";
+  if (kind === "openai") $("orc-url").value = "http://127.0.0.1:8080/v1";
+});
+
+$("orc-save").addEventListener("click", async () => {
+  const kind = $("orc-kind").value;
+  const payload = {
+    kind,
+    name: $("orc-name").value,
+    base_url: $("orc-url").value,
+    api_key: $("orc-key").value,
+    arcana: $("orc-arcana").value,
+    server_path: $("orc-server").value,
+    model_path: $("orc-model").value,
+    port: $("orc-port").value,
+    ngl: $("orc-ngl").value,
+    ctx: $("orc-ctx").value,
+  };
+  const result = await (await fetch("/api/providers", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  })).json();
+  if (result.ok) {
+    status(t("orc.saved"), "ok");
+    $("orc-name").value = ""; $("orc-key").value = "";
+    loadOracles();
+  } else {
+    status(`✖ ${result.error}`, "err");
+  }
+});
+
+function refreshOracleSelect() {
+  const select = $("oracle-kind");
+  const current = select.value;
+  select.querySelectorAll("option[value^='prov:']").forEach((option) => option.remove());
+  for (const p of providersCache) {
+    const option = document.createElement("option");
+    option.value = `prov:${p.id}`;
+    option.textContent = `☩ ${p.name} (${p.kind})`;
+    select.appendChild(option);
+  }
+  if ([...select.options].some((o) => o.value === current)) select.value = current;
+  syncOracleSections();
+}
+
+function syncOracleSections() {
+  const value = $("oracle-kind").value;
+  const isProv = value.startsWith("prov:");
+  $("oracle-scripted").classList.toggle("hidden", value !== "scripted");
+  $("oracle-openai").classList.toggle("hidden", value !== "openai");
+  $("oracle-provider").classList.toggle("hidden", !isProv);
+  if (isProv) {
+    const p = providersCache.find((x) => x.id === value.slice(5));
+    if (p) {
+      if (!$("oracle-prov-arcana").value) $("oracle-prov-arcana").value = p.arcana || "";
+      $("oracle-prov-info").textContent = providerLine(p);
+    }
+  }
+}
+
+/* ---------------------------------------------------------- console */
+
+const consoleHistory = [];
+let consoleIdx = -1;
+
+function toggleConsole() {
+  const drawer = $("console-drawer");
+  drawer.classList.toggle("hidden");
+  if (!drawer.classList.contains("hidden")) $("console-in").focus();
+}
+
+$("btn-console").addEventListener("click", toggleConsole);
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && e.key === "`") { e.preventDefault(); toggleConsole(); }
+});
+
+function consolePrint(text, cls) {
+  const out = $("console-out");
+  const line = document.createElement("div");
+  if (cls) line.className = cls;
+  line.textContent = text;
+  out.appendChild(line);
+  out.scrollTop = out.scrollHeight;
+}
+
+$("console-in").addEventListener("keydown", async (e) => {
+  const input = $("console-in");
+  if (e.key === "ArrowUp") {
+    if (consoleIdx < consoleHistory.length - 1) consoleIdx++;
+    input.value = consoleHistory[consoleHistory.length - 1 - consoleIdx] || "";
+    e.preventDefault();
+    return;
+  }
+  if (e.key === "ArrowDown") {
+    if (consoleIdx > -1) consoleIdx--;
+    input.value = consoleIdx === -1 ? "" : consoleHistory[consoleHistory.length - 1 - consoleIdx];
+    e.preventDefault();
+    return;
+  }
+  if (e.key !== "Enter") return;
+  const command = input.value.trim();
+  if (!command) return;
+  consoleHistory.push(command);
+  consoleIdx = -1;
+  input.value = "";
+  consolePrint(`${$("console-prompt").textContent} ${command}`, "c-cmd");
+  try {
+    const result = await (await fetch("/api/console", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ command }),
+    })).json();
+    if (result.output) consolePrint(result.output, result.output.includes("[exit") ? "c-err" : "");
+    $("console-prompt").textContent = `☠ ${result.cwd} $`;
+  } catch {
+    consolePrint("[backend offline]", "c-err");
+  }
+});
 
 /* -------------------------------------------------------- inspector */
 
@@ -983,6 +1196,10 @@ function renderNodeProps(panel, node) {
       ? propInput(t("props.template"), "p-template", config.template, "textarea")
       : propInput(t("props.value"), "p-value", JSON.stringify(config.value ?? 1));
     body += propInput(t("props.outkey"), "p-out", config.output_key);
+  } else if (node.type === "command") {
+    body += propInput(t("props.command"), "p-command", config.command, "textarea");
+    body += propInput(t("props.cmdtimeout"), "p-cmdtimeout", config.timeout ?? 60);
+    body += propInput(t("props.outcmd"), "p-out", config.output_key);
   } else if (node.type === "spell") {
     body += `<label>${t("props.spell")}</label><select id="p-spell">
       ${grimoire.map((s) => `<option ${s.name === config.spell ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
@@ -1061,6 +1278,8 @@ function renderNodeProps(panel, node) {
   const bind = (id, fn) => { const el = $(id); if (el) el.onchange = (e) => mutate(() => fn(e.target.value)); };
   bind("p-role", (v) => (config.role = v));
   bind("p-prompt", (v) => (config.prompt = v));
+  bind("p-command", (v) => (config.command = v));
+  bind("p-cmdtimeout", (v) => (config.timeout = Number(v) || 60));
   bind("p-template", (v) => (config.template = v));
   bind("p-out", (v) => (config.output_key = v.trim()));
   bind("p-spell", (v) => (config.spell = v));
@@ -1175,6 +1394,7 @@ function addNode(type, extra = {}) {
     oracle: { role: "", prompt: "", output_key: "response" },
     transform: { template: "", output_key: "note" },
     spell: { spell: extra.spell || (grimoire[0] && grimoire[0].name) || "", arguments: {}, output_key: "result" },
+    command: { command: "", timeout: 60, output_key: "output" },
   };
   const box = svg.getBoundingClientRect();
   const cxv = view.x + (box.width || 900) / view.scale / 2;
@@ -1247,13 +1467,13 @@ function stopSpinner() {
 
 /* ----------------------------------------------------------- run bar */
 
-$("oracle-kind").addEventListener("change", (e) => {
-  $("oracle-scripted").classList.toggle("hidden", e.target.value !== "scripted");
-  $("oracle-openai").classList.toggle("hidden", e.target.value !== "openai");
-});
+$("oracle-kind").addEventListener("change", syncOracleSections);
 
 function oracleConfig() {
-  if ($("oracle-kind").value === "openai")
+  const value = $("oracle-kind").value;
+  if (value.startsWith("prov:"))
+    return { kind: "provider", id: value.slice(5), arcana: $("oracle-prov-arcana").value.trim() };
+  if (value === "openai")
     return { kind: "openai", base_url: $("oracle-url").value.trim(), arcana: $("oracle-arcana").value.trim() };
   return { kind: "scripted", script: $("oracle-script").value.split("\n").filter((l) => l.trim()) };
 }
@@ -1511,5 +1731,7 @@ async function loadExamples() {
   render();
   loadGrimoire();
   loadExamples();
-  showView("dashboard");
+  loadOracles();
+  const wanted = new URLSearchParams(location.search).get("view");
+  showView(["dashboard", "editor", "oracles"].includes(wanted) ? wanted : "dashboard");
 })();

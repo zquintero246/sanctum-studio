@@ -47,6 +47,11 @@ Node types:
 - ``transform`` — pure state manipulation: writes a rendered ``template``
                   (or a literal ``value``) to ``output_key``. Combined
                   with an ``add`` conduit this is also the loop counter.
+- ``command``   — runs a shell command (the n8n "Execute Command"
+                  equivalent): ``command`` is a template rendered against
+                  the Aether, stdout+stderr land in ``output_key``, a
+                  non-zero exit code raises (so retries/on_error apply).
+                  ``timeout`` (seconds, default 60) bounds the run.
 
 Router rule ops: equals, not_equals, contains, gt, lt, exists, not_exists.
 Rules are evaluated in order against the post-superstep Aether; the first
@@ -55,6 +60,7 @@ match wins, otherwise ``default`` applies.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from typing import Any
@@ -71,7 +77,7 @@ REDUCERS = {
     "merge_dict": merge_dict,
 }
 
-NODE_TYPES = ("oracle", "spell", "transform")
+NODE_TYPES = ("oracle", "spell", "transform", "command")
 
 OPS = ("equals", "not_equals", "contains", "gt", "lt", "exists", "not_exists")
 
@@ -170,6 +176,36 @@ def _make_transform_sigil(config: dict[str, Any], shape):
     return sigil
 
 
+def _make_command_sigil(config: dict[str, Any], shape):
+    command = config["command"]
+    output_key = config["output_key"]
+    timeout = float(config.get("timeout", 60) or 60)
+
+    async def sigil(aether):
+        rendered = render(command, aether)
+        process = await asyncio.create_subprocess_shell(
+            rendered,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+        try:
+            out, _ = await asyncio.wait_for(process.communicate(), timeout)
+        except TimeoutError:
+            process.kill()
+            raise RuntimeError(
+                f"command exceeded its {timeout}s timeout: {rendered!r}"
+            ) from None
+        text = out.decode(errors="replace").strip()
+        if process.returncode != 0:
+            raise RuntimeError(
+                f"command exited with code {process.returncode}: "
+                f"{text[:400] or '(no output)'}"
+            )
+        return shape(output_key, text)
+
+    return sigil
+
+
 def _check(rule: dict[str, Any], aether: dict[str, Any]) -> bool:
     key, op = rule.get("key", ""), rule.get("op", "exists")
     present = key in aether
@@ -234,6 +270,8 @@ def validate_spec(spec: dict[str, Any]) -> list[str]:
             errors.append(f"sigil '{sid}': config.spell must name a Spell")
         if stype == "oracle" and not config.get("prompt"):
             errors.append(f"sigil '{sid}': config.prompt is required")
+        if stype == "command" and not config.get("command"):
+            errors.append(f"sigil '{sid}': config.command is required")
 
     known_ids = set(ids)
     for sigil in sigils:
@@ -348,6 +386,7 @@ def build_rite(
         "oracle": lambda cfg: _make_oracle_sigil(cfg, oracle, shape),
         "spell": lambda cfg: _make_spell_sigil(cfg, tome or Tome(), shape),
         "transform": lambda cfg: _make_transform_sigil(cfg, shape),
+        "command": lambda cfg: _make_command_sigil(cfg, shape),
     }
     for sigil in spec.get("sigils", []):
         ritual.add_sigil(

@@ -1,0 +1,30 @@
+# SANCTVM://STUDIO — one command to raise the chamber:
+#
+#   docker compose up --build            # studio only
+#   docker compose --profile ollama up   # studio + a local Ollama daemon
+#
+# With the ollama profile, bind an "ollama" oracle in the UI pointing at
+# http://ollama:11434 and pull a model with:
+#   docker compose exec ollama ollama pull qwen2.5:0.5b
+
+services:
+  studio:
+    build: .
+    ports:
+      - "7457:7457"
+    volumes:
+      - sanctum-data:/data
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama
+    profiles: ["ollama"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  sanctum-data:
+  ollama-models:

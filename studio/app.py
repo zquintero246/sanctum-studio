@@ -34,6 +34,7 @@ from sanctum.oracle import Oracle, ScriptedOracle
 
 from studio.history import History
 from studio.interpreter import build_rite, validate_spec
+from studio.providers import Providers
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "static"
@@ -47,6 +48,8 @@ app = Flask(__name__, static_folder=None)
 # One queue of serialized Omens per active run, keyed by run_id.
 _RUNS: dict[str, queue.Queue] = {}
 _HISTORY: History | None = None
+_PROVIDERS: Providers | None = None
+_CONSOLE_CWD: dict[str, str] = {"cwd": str(ROOT)}
 
 
 def _history() -> History:
@@ -54,6 +57,13 @@ def _history() -> History:
     if _HISTORY is None:
         _HISTORY = History(DATA / "history.sqlite3")
     return _HISTORY
+
+
+def _providers() -> Providers:
+    global _PROVIDERS
+    if _PROVIDERS is None:
+        _PROVIDERS = Providers(DATA / "providers.json")
+    return _PROVIDERS
 
 
 # --------------------------------------------------------------- helpers
@@ -78,6 +88,18 @@ def _build_oracle(config: dict[str, Any]) -> Oracle:
     if kind == "scripted":
         script = [line for line in config.get("script", []) if str(line).strip()]
         return ScriptedOracle(script=script or ["(the scripted oracle has no responses configured)"])
+    if kind == "provider":
+        item = _providers().get(config.get("id", ""))
+        if item is None:
+            raise ValueError(f"unknown provider '{config.get('id')}'")
+        from sanctum.oracle.openai_compat import OpenAICompatibleOracle
+
+        return OpenAICompatibleOracle(
+            arcana=config.get("arcana") or item.get("arcana") or "local-model",
+            base_url=_providers().endpoint(item),
+            api_key=item.get("api_key") or None,
+            timeout=float(config.get("timeout", 120.0)),
+        )
     if kind == "openai":
         from sanctum.oracle.openai_compat import OpenAICompatibleOracle
 
@@ -87,7 +109,9 @@ def _build_oracle(config: dict[str, Any]) -> Oracle:
             api_key=config.get("api_key") or None,
             timeout=float(config.get("timeout", 120.0)),
         )
-    raise ValueError(f"unknown oracle kind '{kind}'; use 'scripted' or 'openai'")
+    raise ValueError(
+        f"unknown oracle kind '{kind}'; use 'scripted', 'openai' or 'provider'"
+    )
 
 
 def _serialize(omen: Any) -> dict[str, Any]:
@@ -299,6 +323,80 @@ def stats() -> Response:
     )
 
 
+@app.get("/api/providers")
+def providers_list() -> Response:
+    out = []
+    for item in _providers().list():
+        entry = {**item, "running": _providers().status(item["id"])["running"]}
+        entry["api_key"] = bool(entry.get("api_key"))  # never echo secrets
+        out.append(entry)
+    return jsonify(out)
+
+
+@app.post("/api/providers")
+def providers_save() -> Response:
+    body = request.get_json(force=True)
+    try:
+        item = _providers().save(body or {})
+    except ValueError as error:
+        return jsonify({"ok": False, "error": str(error)}), 400
+    return jsonify({"ok": True, "id": item["id"]})
+
+
+@app.delete("/api/providers/<provider_id>")
+def providers_delete(provider_id: str) -> Response:
+    return jsonify({"ok": _providers().delete(provider_id)})
+
+
+@app.post("/api/providers/<provider_id>/test")
+def providers_test(provider_id: str) -> Response:
+    return jsonify(_providers().test(provider_id))
+
+
+@app.post("/api/providers/<provider_id>/start")
+def providers_start(provider_id: str) -> Response:
+    return jsonify(_providers().start(provider_id, DATA / "providers"))
+
+
+@app.post("/api/providers/<provider_id>/stop")
+def providers_stop(provider_id: str) -> Response:
+    return jsonify(_providers().stop(provider_id))
+
+
+@app.post("/api/console")
+def console() -> Response:
+    """One shell command for the UI console. Local tool, local shell.
+
+    ``cd <dir>`` mutates the console's working directory; everything else
+    runs through the system shell with a timeout, stdout+stderr combined.
+    """
+    import subprocess
+
+    body = request.get_json(force=True)
+    command = (body.get("command") or "").strip()
+    if not command:
+        return jsonify({"output": "", "cwd": _CONSOLE_CWD["cwd"]})
+    if command.startswith("cd ") or command == "cd":
+        target = command[3:].strip().strip('"').strip("'") or str(ROOT)
+        resolved = (Path(_CONSOLE_CWD["cwd"]) / target).resolve()
+        if resolved.is_dir():
+            _CONSOLE_CWD["cwd"] = str(resolved)
+            return jsonify({"output": "", "cwd": _CONSOLE_CWD["cwd"]})
+        return jsonify({"output": f"cd: no such directory: {target}",
+                        "cwd": _CONSOLE_CWD["cwd"]})
+    try:
+        result = subprocess.run(
+            command, shell=True, capture_output=True, timeout=60,
+            cwd=_CONSOLE_CWD["cwd"],
+        )
+        output = (result.stdout + result.stderr).decode(errors="replace")
+        if result.returncode != 0:
+            output += f"\n[exit {result.returncode}]"
+    except subprocess.TimeoutExpired:
+        output = "[timeout after 60s]"
+    return jsonify({"output": output.strip(), "cwd": _CONSOLE_CWD["cwd"]})
+
+
 @app.post("/api/validate")
 def validate() -> Response:
     body = request.get_json(force=True)
@@ -349,11 +447,12 @@ def stream(run_id: str) -> Response:
 
 def main() -> None:
     port = int(os.environ.get("SANCTUM_STUDIO_PORT", "7457"))
-    print(f"Sanctum Studio -> http://127.0.0.1:{port}")
+    host = os.environ.get("SANCTUM_STUDIO_HOST", "127.0.0.1")
+    print(f"Sanctum Studio -> http://{host}:{port}")
     grimoire = _find_grimoire()
     print(f"Grimoire       -> {grimoire or '(none found; spell nodes unavailable)'}")
     print(f"Data           -> {DATA}")
-    app.run(host="127.0.0.1", port=port, threaded=True)
+    app.run(host=host, port=port, threaded=True)
 
 
 if __name__ == "__main__":
