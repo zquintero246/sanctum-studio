@@ -432,6 +432,7 @@ function showView(which) {
     $(`tab-${key}`).classList.toggle("active", key === which);
   }
   $("editor-controls").classList.toggle("hidden", which !== "editor");
+  localStorage.setItem("studio-view", which);
   $("sl-left").textContent =
     which === "editor" ? t("sl.editor", spec.name) : t("sl.dashboard");
   if (which === "dashboard") { loadDashboard(); startSigil(); } else stopSigil();
@@ -669,7 +670,7 @@ async function loadWorkshop() {
   } catch {
     return;
   }
-  $("wk-dir").textContent = state.models_dir;
+  if (document.activeElement !== $("wk-dir")) $("wk-dir").value = state.models_dir;
   const have = new Set(state.ggufs.map((g) => g.filename));
   $("wk-catalog").innerHTML = state.catalog.map((m) => `
     <div class="wk-row">
@@ -686,6 +687,7 @@ async function loadWorkshop() {
       <span class="wmeta">${g.size_gb}GB</span>
       <span class="spacer"></span>
       <button data-wbind="${esc(g.filename)}">${t("wk.bind")}</button>
+      <button data-wdel="${esc(g.filename)}">✕</button>
     </div>`).join("") : `<div class="empty">${esc(t("wk.nodisk"))}</div>`;
   const ollama = state.ollama || {};
   $("wk-ollama-state").textContent = ollama.models
@@ -693,7 +695,9 @@ async function loadWorkshop() {
     : `${ollama.base_url} — ${t("wk.offline")}`;
   $("wk-ollama-models").innerHTML = ollama.models
     ? (ollama.models.length ? ollama.models.map((m) => `
-        <div class="wk-row"><span class="wname">◆ ${esc(m)}</span></div>`).join("")
+        <div class="wk-row"><span class="wname">◆ ${esc(m)}</span>
+          <span class="spacer"></span>
+          <button data-wodel="${esc(m)}">✕</button></div>`).join("")
       : `<div class="empty">${esc(t("wk.noollama"))}</div>`)
     : `<div class="empty">// ${esc(t("wk.offline"))}</div>`;
   renderDownloads(state.downloads);
@@ -715,19 +719,61 @@ async function loadWorkshop() {
     status(result.ok ? t("wk.bound", result.port) : `✖ ${result.error}`, result.ok ? "ok" : "err");
     if (result.ok) loadOracles();
   });
+  $("wk-ggufs").querySelectorAll("[data-wdel]").forEach((btn) => btn.onclick = async () => {
+    await fetch(`/api/workshop/gguf/${encodeURIComponent(btn.dataset.wdel)}`, { method: "DELETE" });
+    loadWorkshop();
+  });
+  $("wk-ollama-models").querySelectorAll("[data-wodel]").forEach((btn) => btn.onclick = async () => {
+    await fetch("/api/workshop/ollama/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: btn.dataset.wodel }),
+    });
+    loadWorkshop();
+  });
 }
+
+$("wk-dir").addEventListener("change", async () => {
+  const target = $("wk-dir").value.trim();
+  if (!target) return;
+  await fetch("/api/workshop/dir", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ models_dir: target }),
+  });
+  loadWorkshop();
+});
+
+let workshopWasActive = false;
 
 function renderDownloads(downloads) {
   $("wk-downloads").innerHTML = (downloads || []).map((d) => {
     const pct = d.total ? Math.round((d.done / d.total) * 100) : 0;
     const label = d.status === "failed" ? `☠ ${d.error}` :
       d.status === "done" ? "✓" : `${pct}% · ${(d.done / 1e9).toFixed(2)}GB`;
+    const dismiss = d.status !== "downloading"
+      ? `<button class="dl-dismiss" data-wdis="${d.id}">✕</button>` : "";
     return `<div class="dl-row ${d.status}">
-      <span>${d.kind === "ollama" ? "◈" : "◆"} ${esc(d.label)} — ${esc(label)}</span>
+      <span>${d.kind === "ollama" ? "◈" : "◆"} ${esc(d.label)} — ${esc(label)} ${dismiss}</span>
       <div class="dlbar ${d.status}"><b style="width:${d.status === "done" ? 100 : pct}%"></b></div>
     </div>`;
   }).join("");
+  $("wk-downloads").querySelectorAll("[data-wdis]").forEach((btn) => btn.onclick = async () => {
+    await fetch("/api/workshop/dismiss", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: btn.dataset.wdis }),
+    });
+    loadWorkshop();
+  });
   const active = (downloads || []).some((d) => d.status === "downloading");
+  if (workshopWasActive && !active) {
+    // a transfer just finished: refresh the disk/daemon lists too
+    workshopWasActive = false;
+    loadWorkshop();
+    return;
+  }
+  workshopWasActive = active;
   if (active && !workshopTimer) workshopTimer = setInterval(pollWorkshop, 1500);
   if (!active && workshopTimer) { clearInterval(workshopTimer); workshopTimer = null; }
 }
@@ -1969,10 +2015,12 @@ function loadSpec(loaded, demo) {
   requestAnimationFrame(fitView);
 }
 
+let bootExample = null;
+
 async function loadExamples() {
   try {
     const examples = await (await fetch("/api/examples")).json();
-    const wanted = new URLSearchParams(location.search).get("example");
+    const wanted = bootExample;
     const preload = examples.find((x) => x.file === wanted || x.name === wanted);
     if (preload) { loadSpec(preload.spec, preload.spec.demo); showView("editor"); }
     const select = $("examples");
@@ -1992,7 +2040,21 @@ async function loadExamples() {
 
 /* -------------------------------------------------------------- boot */
 
+let bootView = "dashboard";
+
 (function boot() {
+  // Restore where the user was: explicit ?view= wins, then the saved
+  // view, then the dashboard. Transient params (?example=, ?view=) are
+  // stripped so a reload doesn't drag you back to the editor forever.
+  const params = new URLSearchParams(location.search);
+  bootExample = params.get("example");
+  const views = ["dashboard", "editor", "oracles"];
+  const wantedView = params.get("view");
+  const savedView = localStorage.getItem("studio-view");
+  bootView = views.includes(wantedView) ? wantedView
+    : views.includes(savedView) ? savedView : "dashboard";
+  if (bootExample || wantedView) history.replaceState(null, "", location.pathname);
+
   const saved = localStorage.getItem("sanctum-studio-spec");
   spec = saved ? { ...freshSpec(), ...JSON.parse(saved) } : freshSpec();
   applyLang();
@@ -2005,6 +2067,5 @@ async function loadExamples() {
   loadGrimoire();
   loadExamples();
   loadOracles();
-  const wanted = new URLSearchParams(location.search).get("view");
-  showView(["dashboard", "editor", "oracles"].includes(wanted) ? wanted : "dashboard");
+  showView(bootView);
 })();

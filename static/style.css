@@ -201,6 +201,8 @@ select option{background:var(--bg2)}
 #workshop-wrap{margin-top:22px}
 .wk-hint{color:var(--faint);font-size:10px;letter-spacing:.06em;
   text-transform:none;margin-left:10px}
+.wk-dir{margin-left:12px;width:340px;font-size:10.5px;padding:2px 8px;
+  color:var(--dim);background:var(--bg);letter-spacing:.02em}
 #wk-cols{display:flex;gap:26px;align-items:flex-start}
 .wk-col{flex:1;min-width:0}
 .wk-col h3{color:var(--dim);font-size:10.5px;letter-spacing:.2em;
@@ -221,6 +223,8 @@ select option{background:var(--bg2)}
 .dlbar b{position:absolute;inset:0;background:var(--blood-dim);width:0%}
 .dlbar.done b{background:var(--phos-dim)}
 .dl-row.failed{color:#ff8a76}
+.dl-dismiss{padding:0 6px;font-size:10px;margin-left:8px}
+.dl-dismiss::before,.dl-dismiss::after{content:""}
 
 /* ---- séance (oracle chat) ---- */
 #seance{position:fixed;inset:0;background:rgba(2,2,2,.8);z-index:70;

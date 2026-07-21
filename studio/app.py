@@ -368,6 +368,10 @@ def providers_save() -> Response:
         item = _providers().save(body or {})
     except ValueError as error:
         return jsonify({"ok": False, "error": str(error)}), 400
+    if item["kind"] == "llamacpp":
+        # Remember the toolchain so the workshop's one-click bind keeps
+        # working even after every provider is deleted.
+        _save_settings(server_path=item["server_path"])
     return jsonify({"ok": True, "id": item["id"]})
 
 
@@ -391,16 +395,39 @@ def providers_stop(provider_id: str) -> Response:
     return jsonify(_providers().stop(provider_id))
 
 
-def _models_dir() -> Path:
-    """Where GGUFs live: saved setting, else inferred, else data/models."""
+def _settings() -> dict[str, Any]:
     settings = DATA / "settings.json"
     if settings.is_file():
-        saved = json.loads(settings.read_text(encoding="utf-8")).get("models_dir")
-        if saved:
-            return Path(saved)
+        try:
+            return json.loads(settings.read_text(encoding="utf-8"))
+        except ValueError:
+            return {}
+    return {}
+
+
+def _save_settings(**updates: Any) -> None:
+    DATA.mkdir(parents=True, exist_ok=True)
+    merged = {**_settings(), **updates}
+    (DATA / "settings.json").write_text(
+        json.dumps(merged, indent=2), encoding="utf-8"
+    )
+
+
+def _models_dir() -> Path:
+    """Where GGUFs live: saved setting, else inferred — then PINNED.
+
+    The first successful inference is persisted to settings.json, so the
+    directory never silently changes when providers are deleted (that
+    once sent a 9GB download to the fallback directory).
+    """
+    saved = _settings().get("models_dir")
+    if saved:
+        return Path(saved)
     for item in _providers().list():
         if item["kind"] == "llamacpp" and item.get("model_path"):
-            return Path(item["model_path"]).parent
+            inferred = Path(item["model_path"]).parent
+            _save_settings(models_dir=str(inferred))
+            return inferred
     return DATA / "models"
 
 
@@ -445,10 +472,7 @@ def workshop_dir() -> Response:
     target = (body.get("models_dir") or "").strip()
     if not target:
         return jsonify({"ok": False, "error": "models_dir is required"}), 400
-    (DATA).mkdir(parents=True, exist_ok=True)
-    (DATA / "settings.json").write_text(
-        json.dumps({"models_dir": target}), encoding="utf-8"
-    )
+    _save_settings(models_dir=target)
     return jsonify({"ok": True})
 
 
@@ -475,6 +499,45 @@ def workshop_ollama_pull() -> Response:
     return jsonify({"ok": True, "id": download_id})
 
 
+@app.delete("/api/workshop/gguf/<filename>")
+def workshop_gguf_delete(filename: str) -> Response:
+    target = _models_dir() / filename
+    if target.parent != _models_dir() or not filename.endswith(".gguf"):
+        return jsonify({"ok": False, "error": "invalid filename"}), 400
+    if not target.is_file():
+        return jsonify({"ok": False, "error": f"{filename} not found"}), 404
+    target.unlink()
+    return jsonify({"ok": True})
+
+
+@app.post("/api/workshop/ollama/delete")
+def workshop_ollama_delete() -> Response:
+    import urllib.request as _url
+
+    body = request.get_json(force=True)
+    model = (body.get("model") or "").strip()
+    if not model:
+        return jsonify({"ok": False, "error": "model is required"}), 400
+    try:
+        request_obj = _url.Request(
+            _ollama_url().rstrip("/") + "/api/delete",
+            data=json.dumps({"model": model}).encode(),
+            headers={"Content-Type": "application/json"},
+            method="DELETE",
+        )
+        _url.urlopen(request_obj, timeout=15)
+    except Exception as error:
+        return jsonify({"ok": False, "error": f"{type(error).__name__}: {error}"}), 502
+    return jsonify({"ok": True})
+
+
+@app.post("/api/workshop/dismiss")
+def workshop_dismiss() -> Response:
+    body = request.get_json(force=True)
+    workshop.dismiss(body.get("id") or "")
+    return jsonify({"ok": True})
+
+
 @app.post("/api/workshop/bind")
 def workshop_bind() -> Response:
     """Turn a downloaded GGUF into a llamacpp provider, one click."""
@@ -487,7 +550,7 @@ def workshop_bind() -> Response:
         (item["server_path"] for item in _providers().list()
          if item["kind"] == "llamacpp" and item.get("server_path")),
         None,
-    )
+    ) or _settings().get("server_path")
     if not server_path:
         return jsonify(
             {"ok": False,

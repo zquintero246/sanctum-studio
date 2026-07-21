@@ -64,6 +64,13 @@ def list_downloads() -> list[dict[str, Any]]:
     return [{"id": key, **value} for key, value in _DOWNLOADS.items()]
 
 
+def dismiss(download_id: str) -> None:
+    """Drop a finished (or failed) transfer from the registry."""
+    entry = _DOWNLOADS.get(download_id)
+    if entry and entry["status"] != "downloading":
+        _DOWNLOADS.pop(download_id, None)
+
+
 def _register(kind: str, label: str) -> str:
     download_id = uuid.uuid4().hex[:8]
     _DOWNLOADS[download_id] = {
