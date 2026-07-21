@@ -35,9 +35,11 @@
     <div id="side-foot">
       <button id="btn-console" title="Ctrl+`">⌨</button>
       <button id="btn-lang" title="idioma / language">ES</button>
+      <button id="btn-help" title="?">?</button>
       <button id="side-collapse" title="collapse">«</button>
     </div>
   </aside>
+  <div class="vsplit" data-resize="sidebar"></div>
 
   <div id="main">
 
@@ -227,6 +229,7 @@
             <p id="help-text"></p>
           </details>
         </aside>
+        <div class="vsplit" data-resize="palette"></div>
 
         <section id="canvas-wrap">
           <svg id="canvas" tabindex="0"></svg>
@@ -240,6 +243,7 @@
           <div id="status"></div>
         </section>
 
+        <div class="vsplit" data-resize="props"></div>
         <aside id="props"></aside>
       </div>
 
@@ -284,6 +288,18 @@
       </footer>
     </main>
 
+  </div>
+</div>
+
+<!-- ═══════════ HELP ═══════════ -->
+<div id="helpmodal" class="hidden">
+  <div id="helpmodal-panel">
+    <header>
+      <span id="helpmodal-title">?</span>
+      <div class="spacer"></div>
+      <button id="helpmodal-close">✕</button>
+    </header>
+    <div id="helpmodal-body" class="scroll"></div>
   </div>
 </div>
 

@@ -11,9 +11,51 @@ const STR = {
     "nav.oracles": "ORACLES", "nav.workshop": "WORKSHOP",
     "nav.editor": "RITE EDITOR",
     "ov.recent": "RECENT INVOCATIONS", "ov.all": "see all →",
-    "rit.note": "the library — every inscribed spec, ready to open, run or hook",
-    "inv.note": "the chronicle — inspect, trace, resume or travel through any run",
+    "rit.note": "your saved flows — open one in the editor, delete it, or call it from outside via its web address",
+    "inv.note": "every time a flow runs it lands here — open one to see what happened step by step, or wake up a paused one",
     "trg.add": "SCHEDULE A RITE",
+    "help.title": "HOW THE CHAMBER WORKS — in plain words",
+    "help.body": `
+<h3>THE IDEA</h3>
+<p>You draw a <b>flow of steps</b> on a canvas (here a flow is called a
+<b>rite</b> and each step a <b>sigil</b>). All steps share one bag of
+data — the <b>Aether</b> — each step reads it, does its thing, and
+writes something back. Steps can loop, branch, run in parallel, call an
+AI model or pause to ask <em>you</em>. Everything runs on this machine.</p>
+<h3>FIRST STEPS</h3>
+<ol>
+<li><b>Get a brain</b> — in <b>Oracles</b>, connect a local model (or skip
+this: the <b>scripted</b> oracle lets you test flows with fixed answers,
+no model needed).</li>
+<li><b>Open an example</b> — in the editor, pick one from EXAMPLES…
+(<em>approval-gate</em> is a great first one).</li>
+<li><b>Press ▶ INVOKE</b> — watch the nodes light up live, the log
+narrate every step, and the data bag update in real time.</li>
+<li><b>Look back</b> — every run is saved in <b>Invocations</b>: open it,
+see each step's timing, resume it if it paused, or rewind it.</li>
+</ol>
+<h3>WHAT THE WORDS MEAN</h3>
+<table>
+<tr><td>Rite</td><td>a flow / workflow — what you draw</td></tr>
+<tr><td>Sigil</td><td>one step / node of the flow</td></tr>
+<tr><td>Aether</td><td>the shared data bag every step reads and writes</td></tr>
+<tr><td>Conduit</td><td>one key of that bag, with a rule for how new values merge (overwrite, append to a list, sum…)</td></tr>
+<tr><td>Oracle</td><td>the AI model that answers (llama.cpp, Ollama…)</td></tr>
+<tr><td>Arcana</td><td>the model's name, e.g. qwen2.5-3b</td></tr>
+<tr><td>Spell</td><td>a tool the model can use (calculator, read a file…)</td></tr>
+<tr><td>Grimoire</td><td>your collection of tools</td></tr>
+<tr><td>Entity</td><td>a full agent in ONE node: thinks, uses its tools, answers</td></tr>
+<tr><td>Invocation</td><td>one run of a rite</td></tr>
+<tr><td>Seal</td><td>a checkpoint — lets a run pause, resume and time-travel</td></tr>
+<tr><td>Omen</td><td>a live event from a running rite (what the log shows)</td></tr>
+<tr><td>Superstep</td><td>one tick: all active steps run, results merge, next steps wake</td></tr>
+</table>
+<h3>HANDY KEYS</h3>
+<p><kbd>Shift</kbd>+drag select · <kbd>Ctrl</kbd>+click multi-select ·
+<kbd>Del</kbd> delete · <kbd>Ctrl</kbd><kbd>C</kbd>/<kbd>V</kbd>/<kbd>D</kbd>
+copy/paste/duplicate · <kbd>Ctrl</kbd><kbd>Z</kbd>/<kbd>Y</kbd> undo/redo ·
+<kbd>Ctrl</kbd><kbd>A</kbd> all · right-click for menus · wheel zooms ·
+drag empty canvas to pan · <kbd>Ctrl</kbd><kbd>\`</kbd> console</p>`,
     "tab.dashboard": "DASHBOARD", "tab.editor": "RITE EDITOR",
     "top.examples": "EXAMPLES…", "top.new": "NEW", "top.open": "OPEN",
     "top.export": "EXPORT", "top.inscribe": "INSCRIBE",
@@ -167,9 +209,55 @@ const STR = {
     "nav.oracles": "ORÁCULOS", "nav.workshop": "TALLER",
     "nav.editor": "EDITOR DEL RITO",
     "ov.recent": "INVOCACIONES RECIENTES", "ov.all": "ver todas →",
-    "rit.note": "la biblioteca — cada spec inscrito, listo para abrir, correr o invocar por webhook",
-    "inv.note": "la crónica — inspecciona, traza, reanuda o viaja por cualquier run",
+    "rit.note": "tus flujos guardados — abre uno en el editor, bórralo, o llámalo desde fuera con su dirección web",
+    "inv.note": "cada vez que un flujo corre, aterriza aquí — ábrelo para ver qué pasó paso a paso, o despierta uno pausado",
     "trg.add": "PROGRAMAR UN RITO",
+    "help.title": "CÓMO FUNCIONA LA CÁMARA — en cristiano",
+    "help.body": `
+<h3>LA IDEA</h3>
+<p>Dibujas un <b>flujo de pasos</b> en un lienzo (aquí un flujo se llama
+<b>rito</b> y cada paso <b>sigil</b>). Todos los pasos comparten una
+bolsa de datos — el <b>Aether</b> — cada paso la lee, hace lo suyo, y
+escribe algo de vuelta. Los pasos pueden hacer ciclos, ramificarse,
+correr en paralelo, llamar a un modelo de IA o pausarse para
+preguntarte <em>a ti</em>. Todo corre en esta máquina.</p>
+<h3>PRIMEROS PASOS</h3>
+<ol>
+<li><b>Consigue un cerebro</b> — en <b>Oráculos</b>, conecta un modelo
+local (o sáltatelo: el oráculo <b>guionado</b> te deja probar flujos con
+respuestas fijas, sin modelo).</li>
+<li><b>Abre un ejemplo</b> — en el editor, elige uno en EJEMPLOS…
+(<em>approval-gate</em> es ideal para empezar).</li>
+<li><b>Pulsa ▶ INVOCAR</b> — mira los nodos encenderse en vivo, el
+registro narrar cada paso, y la bolsa de datos actualizarse en tiempo
+real.</li>
+<li><b>Mira atrás</b> — cada corrida queda en <b>Invocaciones</b>:
+ábrela, ve el tiempo de cada paso, reanúdala si se pausó, o
+rebobínala.</li>
+</ol>
+<h3>QUÉ SIGNIFICAN LAS PALABRAS</h3>
+<table>
+<tr><td>Rito</td><td>un flujo / workflow — lo que dibujas</td></tr>
+<tr><td>Sigil</td><td>un paso / nodo del flujo</td></tr>
+<tr><td>Aether</td><td>la bolsa de datos compartida que todo paso lee y escribe</td></tr>
+<tr><td>Conduit</td><td>una clave de esa bolsa, con su regla de fusión (sobrescribir, añadir a una lista, sumar…)</td></tr>
+<tr><td>Oracle</td><td>el modelo de IA que responde (llama.cpp, Ollama…)</td></tr>
+<tr><td>Arcana</td><td>el nombre del modelo, p. ej. qwen2.5-3b</td></tr>
+<tr><td>Spell</td><td>una herramienta que el modelo puede usar (calculadora, leer un archivo…)</td></tr>
+<tr><td>Grimorio</td><td>tu colección de herramientas</td></tr>
+<tr><td>Entity</td><td>un agente completo en UN nodo: piensa, usa sus herramientas, responde</td></tr>
+<tr><td>Invocación</td><td>una corrida de un rito</td></tr>
+<tr><td>Seal</td><td>un checkpoint — permite pausar, reanudar y viajar en el tiempo</td></tr>
+<tr><td>Omen</td><td>un evento en vivo de un rito corriendo (lo que muestra el registro)</td></tr>
+<tr><td>Superstep</td><td>un tic: corren todos los pasos activos, se fusionan resultados, despiertan los siguientes</td></tr>
+</table>
+<h3>TECLAS ÚTILES</h3>
+<p><kbd>Shift</kbd>+arrastre selecciona · <kbd>Ctrl</kbd>+click multi ·
+<kbd>Supr</kbd> elimina · <kbd>Ctrl</kbd><kbd>C</kbd>/<kbd>V</kbd>/<kbd>D</kbd>
+copiar/pegar/duplicar · <kbd>Ctrl</kbd><kbd>Z</kbd>/<kbd>Y</kbd>
+deshacer/rehacer · <kbd>Ctrl</kbd><kbd>A</kbd> todo · click derecho para
+menús · la rueda hace zoom · arrastra el lienzo vacío para moverte ·
+<kbd>Ctrl</kbd><kbd>\`</kbd> consola</p>`,
     "tab.dashboard": "TABLERO", "tab.editor": "EDITOR DEL RITO",
     "top.examples": "EJEMPLOS…", "top.new": "NUEVO", "top.open": "ABRIR",
     "top.export": "EXPORTAR", "top.inscribe": "INSCRIBIR",
@@ -568,6 +656,59 @@ function bindPanelToggle(buttonId, storageKey) {
 bindPanelToggle("side-collapse", "studio-side-collapsed");
 bindPanelToggle("toggle-palette", "studio-palette-hidden");
 bindPanelToggle("toggle-props", "studio-props-hidden");
+
+/* ------------------------------------------------- resizable panels */
+
+const RESIZE_TARGETS = {
+  sidebar: { id: "sidebar", min: 140, max: 320, fromRight: false },
+  palette: { id: "palette", min: 160, max: 460, fromRight: false },
+  props: { id: "props", min: 220, max: 560, fromRight: true },
+};
+
+function applyPanelWidths() {
+  for (const [key, cfg] of Object.entries(RESIZE_TARGETS)) {
+    const saved = localStorage.getItem(`studio-w-${key}`);
+    if (saved) $(cfg.id).style.width = `${saved}px`;
+  }
+}
+
+document.querySelectorAll(".vsplit").forEach((split) => {
+  const cfg = RESIZE_TARGETS[split.dataset.resize];
+  if (!cfg) return;
+  split.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    split.classList.add("dragging");
+    const panel = $(cfg.id);
+    const move = (e) => {
+      const box = panel.getBoundingClientRect();
+      const width = cfg.fromRight ? box.right - e.clientX : e.clientX - box.left;
+      panel.style.width = `${Math.min(cfg.max, Math.max(cfg.min, width))}px`;
+    };
+    const up = () => {
+      split.classList.remove("dragging");
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+      localStorage.setItem(`studio-w-${split.dataset.resize}`,
+        String(Math.round(panel.getBoundingClientRect().width)));
+      requestAnimationFrame(updateView);
+    };
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
+  });
+});
+
+/* ------------------------------------------------------- help modal */
+
+function openHelp() {
+  $("helpmodal-title").textContent = t("help.title");
+  $("helpmodal-body").innerHTML = t("help.body");
+  $("helpmodal").classList.remove("hidden");
+}
+$("btn-help").addEventListener("click", openHelp);
+$("helpmodal-close").addEventListener("click", () => $("helpmodal").classList.add("hidden"));
+$("helpmodal").addEventListener("click", (e) => {
+  if (e.target === $("helpmodal")) $("helpmodal").classList.add("hidden");
+});
 
 $("btn-lang").addEventListener("click", () => {
   lang = lang === "es" ? "en" : "es";
@@ -1326,7 +1467,10 @@ $("inspector").addEventListener("click", (e) => {
   if (e.target === $("inspector")) $("inspector").classList.add("hidden");
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") $("inspector").classList.add("hidden");
+  if (e.key === "Escape") {
+    $("inspector").classList.add("hidden");
+    $("helpmodal").classList.add("hidden");
+  }
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
     const tag = (document.activeElement || {}).tagName;
     const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
@@ -2624,7 +2768,12 @@ let bootView = "dashboard";
   spec = saved ? { ...freshSpec(), ...JSON.parse(saved) } : freshSpec();
   applyLang();
   applyPanelStates();
+  applyPanelWidths();
   bootSequence();
+  if (!localStorage.getItem("studio-helped")) {
+    localStorage.setItem("studio-helped", "1");
+    setTimeout(openHelp, 2200); // after the boot litany, the primer
+  }
   if (localStorage.getItem("studio-runbar-hidden")) {
     $("runbar").classList.add("hidden");
     $("runbar-grip-arrow").textContent = "▴";
