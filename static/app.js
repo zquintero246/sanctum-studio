@@ -64,6 +64,11 @@ const STR = {
     "st.inscribefail": "Could not inscribe the ritual.",
     "st.loadfail": (msg) => `Could not load spec: ${msg}`,
     "st.undo": "Undone.", "st.nothingundo": "Nothing to undo.",
+    "st.redo": "Redone.", "st.nothingredo": "Nothing to redo.",
+    "st.copied": (n) => `${n} sigil${n === 1 ? "" : "s"} copied.`,
+    "ctx.duplicate": "duplicate", "ctx.copy": "copy",
+    "ctx.delete": "delete selection", "ctx.sever": "sever edge",
+    "ctx.paste": "paste", "ctx.selectall": "select all", "ctx.fit": "fit view",
     "log.started": (id) => `invocation started (run ${id})`,
     "log.began": (id) => `rite began — invocation ${id}`,
     "log.superstep": (n, f) => `── superstep ${n}: {${f}}`,
@@ -215,6 +220,11 @@ const STR = {
     "st.inscribefail": "No se pudo inscribir el ritual.",
     "st.loadfail": (msg) => `No se pudo cargar el spec: ${msg}`,
     "st.undo": "Deshecho.", "st.nothingundo": "Nada que deshacer.",
+    "st.redo": "Rehecho.", "st.nothingredo": "Nada que rehacer.",
+    "st.copied": (n) => `${n} sigil${n === 1 ? "" : "s"} copiado${n === 1 ? "" : "s"}.`,
+    "ctx.duplicate": "duplicar", "ctx.copy": "copiar",
+    "ctx.delete": "eliminar selección", "ctx.sever": "cortar edge",
+    "ctx.paste": "pegar", "ctx.selectall": "seleccionar todo", "ctx.fit": "encuadrar",
     "log.started": (id) => `invocación iniciada (run ${id})`,
     "log.began": (id) => `el rito comenzó — invocación ${id}`,
     "log.superstep": (n, f) => `── superstep ${n}: {${f}}`,
@@ -340,7 +350,10 @@ const NODE_W = 150, NODE_H = 56, GRID = 13;
 const GLYPHS = { oracle: "◆", spell: "✦", transform: "≡", command: "$", entity: "☩", approval: "✋" };
 
 let spec = null;            // the ritual spec being edited
-let selected = null;        // node id | "__META__" | null
+let selected = null;        // node id | "__META__" | null (primary)
+let selection = new Set();  // multi-selection of node ids
+let selectedEdge = null;    // data-ekey of the selected edge, if any
+let clipboard = null;       // copied sub-graph {sigils, edges, routers}
 let grimoire = [];          // spell schemas from /api/spells
 let drag = null;            // {kind:"node"|"edge"|"pan", ...}
 let eventSource = null;     // active run stream
@@ -384,21 +397,45 @@ function snapshot() {
   if (undoStack.length > 60) undoStack.shift();
 }
 
+const redoStack = [];
+
 function undo() {
   const previous = undoStack.pop();
   if (!previous) return status(t("st.nothingundo"), "");
+  redoStack.push(JSON.stringify(spec));
   spec = JSON.parse(previous);
   selected = null;
+  selection.clear();
   persist();
   render();
   status(t("st.undo"), "ok");
 }
 
+function redo() {
+  const next = redoStack.pop();
+  if (!next) return status(t("st.nothingredo"), "");
+  undoStack.push(JSON.stringify(spec));
+  spec = JSON.parse(next);
+  selected = null;
+  selection.clear();
+  persist();
+  render();
+  status(t("st.redo"), "ok");
+}
+
 function mutate(fn) {
   snapshot();
+  redoStack.length = 0;
   fn();
   persist();
   render();
+}
+
+function setSelection(ids, primary) {
+  selection = new Set(ids);
+  selected = primary !== undefined ? primary
+    : selection.size === 1 ? [...selection][0]
+    : selection.size > 1 ? "__META__" : null;
 }
 
 function nodeById(id) {
@@ -1290,7 +1327,7 @@ $("inspector").addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") $("inspector").classList.add("hidden");
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
     const tag = (document.activeElement || {}).tagName;
     const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
     if (!editing && !$("view-editor").classList.contains("hidden")) {
@@ -1454,8 +1491,21 @@ function render() {
   out += `<g class="endpoint" data-node="END" id="ep-END" transform="translate(${e.x},${e.y})">
       <circle r="24"/><text text-anchor="middle" dy="4">END</text></g>`;
 
+  if (selectedEdge) {
+    // re-mark the selected edge after innerHTML rebuilds
+    requestAnimationFrame(() => {
+      svg.querySelectorAll(`[data-ekey="${CSS.escape(selectedEdge)}"]`).forEach(
+        (el) => el.classList.contains("edge") && el.classList.add("sel"));
+    });
+  }
+  if (drag && drag.kind === "marquee") {
+    const x = Math.min(drag.x0, drag.x1), y = Math.min(drag.y0, drag.y1);
+    const w = Math.abs(drag.x1 - drag.x0), h = Math.abs(drag.y1 - drag.y0);
+    out += `<rect class="marquee" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+  }
   for (const node of spec.sigils) {
-    const cls = `node k-${node.type}${node.id === selected ? " selected" : ""}`;
+    const inSelection = selection.has(node.id) || node.id === selected;
+    const cls = `node k-${node.type}${inSelection ? " selected" : ""}`;
     const badge = policyBadge(node);
     out += `<g class="${cls}" data-node="${esc(node.id)}" id="node-${esc(node.id)}"
               transform="translate(${node.x},${node.y})">
@@ -1477,6 +1527,7 @@ function render() {
 /* --------------------------------------------------- pointer handling */
 
 svg.addEventListener("mousedown", (event) => {
+  hideContextMenu();
   if (event.button === 1) {
     drag = { kind: "pan", sx: event.clientX, sy: event.clientY,
       ox: view.x, oy: view.y, moved: false, meta: false };
@@ -1486,6 +1537,7 @@ svg.addEventListener("mousedown", (event) => {
   if (event.button !== 0) return;
   const port = event.target.closest("[data-port]");
   const nodeEl = event.target.closest("[data-node]");
+  const edgeEl = event.target.closest("[data-ekey]");
   if (port && port.dataset.port === "out") {
     drag = { kind: "edge", from: port.dataset.node };
     event.preventDefault();
@@ -1494,13 +1546,50 @@ svg.addEventListener("mousedown", (event) => {
   if (nodeEl) {
     const id = nodeEl.dataset.node;
     const point = svgPoint(event);
-    let pos;
-    if (id === "__START__") pos = spec.meta.start;
-    else if (id === "END") pos = spec.meta.end;
-    else pos = nodeById(id);
+    selectedEdge = null;
+    if (id === "__START__" || id === "END") {
+      const pos = id === "__START__" ? spec.meta.start : spec.meta.end;
+      snapshot();
+      drag = { kind: "node", id, dx: point.x - pos.x, dy: point.y - pos.y, moved: false };
+      event.preventDefault();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      // toggle membership, no drag
+      if (selection.has(id)) selection.delete(id); else selection.add(id);
+      setSelection(selection);
+      render();
+      event.preventDefault();
+      return;
+    }
+    if (!selection.has(id)) setSelection([id]);
+    // drag the whole selection together
+    const starts = {};
+    for (const sid of selection) {
+      const n = nodeById(sid);
+      if (n) starts[sid] = { x: n.x, y: n.y };
+    }
     snapshot();
-    drag = { kind: "node", id, dx: point.x - pos.x, dy: point.y - pos.y, moved: false };
-    if (id !== "__START__" && id !== "END") { selected = id; render(); }
+    drag = {
+      kind: "group", anchor: id, starts,
+      px: point.x, py: point.y, moved: false,
+    };
+    render();
+    event.preventDefault();
+    return;
+  }
+  if (edgeEl) {
+    // click selects the edge (Delete severs it)
+    selectedEdge = edgeEl.dataset.ekey;
+    setSelection([]);
+    render();
+    event.preventDefault();
+    return;
+  }
+  selectedEdge = null;
+  if (event.shiftKey) {
+    const point = svgPoint(event);
+    drag = { kind: "marquee", x0: point.x, y0: point.y, x1: point.x, y1: point.y };
     event.preventDefault();
     return;
   }
@@ -1528,8 +1617,21 @@ svg.addEventListener("mousemove", (event) => {
     const x = Math.round((point.x - drag.dx) / GRID) * GRID;
     const y = Math.round((point.y - drag.dy) / GRID) * GRID;
     if (drag.id === "__START__") { spec.meta.start = { x, y }; }
-    else if (drag.id === "END") { spec.meta.end = { x, y }; }
-    else { const n = nodeById(drag.id); n.x = x; n.y = y; }
+    else { spec.meta.end = { x, y }; }
+    render();
+  } else if (drag.kind === "group") {
+    drag.moved = true;
+    const dx = point.x - drag.px, dy = point.y - drag.py;
+    for (const [sid, start] of Object.entries(drag.starts)) {
+      const n = nodeById(sid);
+      if (!n) continue;
+      n.x = Math.round((start.x + dx) / GRID) * GRID;
+      n.y = Math.round((start.y + dy) / GRID) * GRID;
+    }
+    render();
+  } else if (drag.kind === "marquee") {
+    drag.x1 = point.x;
+    drag.y1 = point.y;
     render();
   } else if (drag.kind === "edge") {
     render();
@@ -1546,12 +1648,26 @@ svg.addEventListener("mouseup", (event) => {
   const current = drag;
   drag = null;
   if (current.kind === "pan") {
-    if (!current.moved && current.meta) { selected = "__META__"; render(); }
+    if (!current.moved && current.meta) {
+      setSelection([]);
+      selected = "__META__";
+      render();
+    }
     return;
   }
-  if (current.kind === "node") {
+  if (current.kind === "node" || current.kind === "group") {
     if (!current.moved) undoStack.pop(); // no movement: drop the snapshot
     persist();
+    render();
+    return;
+  }
+  if (current.kind === "marquee") {
+    const x0 = Math.min(current.x0, current.x1), x1 = Math.max(current.x0, current.x1);
+    const y0 = Math.min(current.y0, current.y1), y1 = Math.max(current.y0, current.y1);
+    const caught = spec.sigils.filter((n) =>
+      n.x < x1 && n.x + NODE_W > x0 && n.y < y1 && n.y + NODE_H > y0
+    ).map((n) => n.id);
+    setSelection(caught);
     render();
     return;
   }
@@ -1584,8 +1700,118 @@ svg.addEventListener("dblclick", (event) => {
   else if (kind === "router") { selected = a; render(); status(t("st.routeredges"), ""); }
 });
 
-svg.addEventListener("keydown", (event) => {
-  if (event.key === "Delete" && selected && selected !== "__META__") deleteNode(selected);
+/* ------------------------------------------------- editor shortcuts */
+
+function editorHotkeysActive() {
+  const tag = (document.activeElement || {}).tagName;
+  const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  return !editing && !$("view-editor").classList.contains("hidden");
+}
+
+document.addEventListener("keydown", (event) => {
+  if (!editorHotkeysActive()) return;
+  const combo = (event.ctrlKey || event.metaKey);
+  if (event.key === "Delete" || event.key === "Backspace") {
+    if (selectedEdge) { removeEdgeByKey(selectedEdge); event.preventDefault(); return; }
+    if (selection.size) { deleteNodes(selection); event.preventDefault(); }
+    return;
+  }
+  if (event.key === "Escape") {
+    setSelection([]);
+    selectedEdge = null;
+    hideContextMenu();
+    render();
+    return;
+  }
+  if (!combo) return;
+  const key = event.key.toLowerCase();
+  if (key === "y" || (key === "z" && event.shiftKey)) { event.preventDefault(); redo(); }
+  else if (key === "c") { if (copySelection()) event.preventDefault(); }
+  else if (key === "v") { event.preventDefault(); pasteClipboard(); }
+  else if (key === "d") { event.preventDefault(); duplicateSelection(); }
+  else if (key === "a") {
+    event.preventDefault();
+    setSelection(spec.sigils.map((n) => n.id));
+    render();
+  }
+});
+
+/* ------------------------------------------------------ context menu */
+
+function hideContextMenu() {
+  const menu = document.getElementById("ctx-menu");
+  if (menu) menu.remove();
+}
+
+function showContextMenu(event, items) {
+  hideContextMenu();
+  const menu = document.createElement("div");
+  menu.id = "ctx-menu";
+  for (const item of items) {
+    if (item === "-") {
+      menu.appendChild(Object.assign(document.createElement("div"), { className: "ctx-sep" }));
+      continue;
+    }
+    const row = document.createElement("button");
+    row.textContent = item.label;
+    row.onclick = () => { hideContextMenu(); item.run(); };
+    menu.appendChild(row);
+  }
+  document.body.appendChild(menu);
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = `${Math.min(event.clientX, window.innerWidth - w - 8)}px`;
+  menu.style.top = `${Math.min(event.clientY, window.innerHeight - h - 8)}px`;
+}
+
+document.addEventListener("click", (event) => {
+  if (!event.target.closest("#ctx-menu")) hideContextMenu();
+});
+
+svg.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
+  const nodeEl = event.target.closest("[data-node]");
+  const edgeEl = event.target.closest("[data-ekey]");
+  const point = svgPoint(event);
+  if (nodeEl && nodeEl.dataset.node !== "__START__" && nodeEl.dataset.node !== "END") {
+    const id = nodeEl.dataset.node;
+    if (!selection.has(id)) setSelection([id]);
+    render();
+    showContextMenu(event, [
+      { label: t("ctx.duplicate"), run: duplicateSelection },
+      { label: t("ctx.copy"), run: copySelection },
+      "-",
+      { label: t("ctx.delete"), run: () => deleteNodes(selection) },
+    ]);
+    return;
+  }
+  if (edgeEl) {
+    selectedEdge = edgeEl.dataset.ekey;
+    render();
+    showContextMenu(event, [
+      { label: t("ctx.sever"), run: () => removeEdgeByKey(selectedEdge) },
+    ]);
+    return;
+  }
+  const addHere = (type) => () => {
+    addNode(type);
+    const node = spec.sigils[spec.sigils.length - 1];
+    mutate(() => {
+      node.x = Math.round(point.x / GRID) * GRID;
+      node.y = Math.round(point.y / GRID) * GRID;
+    });
+  };
+  showContextMenu(event, [
+    { label: "◆ ORACLE", run: addHere("oracle") },
+    { label: "≡ TRANSFORM", run: addHere("transform") },
+    { label: "✦ SPELL", run: addHere("spell") },
+    { label: "$ COMMAND", run: addHere("command") },
+    { label: "☩ ENTITY", run: addHere("entity") },
+    { label: "✋ APPROVAL", run: addHere("approval") },
+    "-",
+    { label: t("ctx.paste"), run: pasteClipboard },
+    { label: t("ctx.selectall"), run: () => { setSelection(spec.sigils.map((n) => n.id)); render(); } },
+    { label: t("ctx.fit"), run: fitView },
+  ]);
 });
 
 /* -------------------------------------------------------- properties */
@@ -1893,21 +2119,83 @@ function renameNode(oldId, newId) {
   });
 }
 
-function deleteNode(id) {
+function deleteNodes(ids) {
+  const doomed = new Set(ids);
+  if (!doomed.size) return;
   mutate(() => {
-    spec.sigils = spec.sigils.filter((s) => s.id !== id);
-    spec.entry = spec.entry.filter((x) => x !== id);
-    spec.edges = spec.edges.filter((e) => e.source !== id && e.target !== id);
-    spec.routers = spec.routers.filter((r) => r.source !== id);
+    spec.sigils = spec.sigils.filter((s) => !doomed.has(s.id));
+    spec.entry = spec.entry.filter((x) => !doomed.has(x));
+    spec.edges = spec.edges.filter((e) => !doomed.has(e.source) && !doomed.has(e.target));
+    spec.routers = spec.routers.filter((r) => !doomed.has(r.source));
     for (const router of spec.routers) {
-      router.rules = router.rules.filter((rule) => rule.target !== id);
-      if (router.default === id) router.default = "END";
+      router.rules = router.rules.filter((rule) => !doomed.has(rule.target));
+      if (doomed.has(router.default)) router.default = "END";
     }
     for (const sigil of spec.sigils) {
-      if (sigil.policy && sigil.policy.on_error === id) delete sigil.policy.on_error;
+      if (sigil.policy && doomed.has(sigil.policy.on_error)) delete sigil.policy.on_error;
     }
+    setSelection([]);
     selected = null;
   });
+}
+
+function deleteNode(id) {
+  deleteNodes([id]);
+}
+
+function removeEdgeByKey(key) {
+  const [kind, a] = key.split("|");
+  selectedEdge = null;
+  if (kind === "entry") mutate(() => { spec.entry = spec.entry.filter((x) => x !== a); });
+  else if (kind === "edge") mutate(() => spec.edges.splice(Number(a), 1));
+  else if (kind === "router") { selected = a; render(); status(t("st.routeredges"), ""); }
+}
+
+function copySelection() {
+  if (!selection.size) return false;
+  const chosen = new Set(selection);
+  clipboard = {
+    sigils: spec.sigils.filter((n) => chosen.has(n.id)).map((n) => JSON.parse(JSON.stringify(n))),
+    edges: spec.edges.filter((e) => chosen.has(e.source) && chosen.has(e.target))
+      .map((e) => ({ ...e })),
+    routers: spec.routers.filter((r) => chosen.has(r.source))
+      .map((r) => JSON.parse(JSON.stringify(r))),
+  };
+  status(t("st.copied", clipboard.sigils.length), "ok");
+  return true;
+}
+
+function pasteClipboard() {
+  if (!clipboard || !clipboard.sigils.length) return;
+  mutate(() => {
+    const idMap = {};
+    for (const node of clipboard.sigils) {
+      const clone = JSON.parse(JSON.stringify(node));
+      clone.id = uniqueId(node.id);
+      clone.x += 40;
+      clone.y += 40;
+      idMap[node.id] = clone.id;
+      spec.sigils.push(clone);
+    }
+    for (const edge of clipboard.edges)
+      spec.edges.push({ source: idMap[edge.source], target: idMap[edge.target] });
+    for (const router of clipboard.routers) {
+      const clone = JSON.parse(JSON.stringify(router));
+      clone.source = idMap[router.source];
+      const remap = (target) => idMap[target]
+        || (target === "END" || nodeById(target) ? target : "END");
+      clone.rules = clone.rules.map((rule) => ({ ...rule, target: remap(rule.target) }));
+      clone.default = remap(clone.default);
+      spec.routers.push(clone);
+    }
+    setSelection(Object.values(idMap));
+  });
+}
+
+function duplicateSelection() {
+  const kept = clipboard;
+  if (copySelection()) pasteClipboard();
+  clipboard = kept;
 }
 
 /* ------------------------------------------------------------ palette */
