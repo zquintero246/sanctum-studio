@@ -1,15 +1,15 @@
-/* SANCTUM://STUDIO — dirty ritual-terminal identity.
-   black altar / bone ink / blood accents / a thread of old gold.
-   Everything monospace; decoration is ASCII, scanlines and glitch. */
+/* SANCTVM://STUDIO — necro-terminal identity.
+   grave-black / bone ink / dried blood / putrid green.
+   Everything monospace; decoration is ASCII, scanlines, glitch and rot. */
 
 :root{
-  --bg:#060404; --bg2:#0b0807; --bg3:#141010; --panel:#0b0808;
-  --ink:#d6cec0; --dim:#847b6d; --faint:#4d453f;
-  --blood:#e04a34; --blood-dim:#8a2b1f; --blood-glow:rgba(224,74,52,.55);
-  --gold:#c8a95a; --gold-dim:#7d6a3c;
-  --phos:#8fd98a; --phos-dim:#3f5c3e;
-  --amber:#dca44a;
-  --line:#241d1a; --line2:#33281f;
+  --bg:#050505; --bg2:#0a0a09; --bg3:#121210; --panel:#0a0908;
+  --ink:#cfc8b8; --dim:#7d776a; --faint:#494640;
+  --blood:#d43b2a; --blood-dim:#7e211a; --blood-glow:rgba(212,59,42,.5);
+  --rot:#8fae70; --rot-dim:#4c5f3c; --rot-glow:rgba(143,174,112,.35);
+  --phos:#86d17e; --phos-dim:#3c5a3a;
+  --amber:#c99b3f;
+  --line:#1e1c18; --line2:#2c2924;
   --mono:'Cascadia Code','Cascadia Mono',Consolas,'JetBrains Mono',monospace;
 }
 *{margin:0;padding:0;box-sizing:border-box}
@@ -21,26 +21,39 @@ body{background:var(--bg);color:var(--ink);font-family:var(--mono);
 ::-webkit-scrollbar{width:9px;height:9px}
 ::-webkit-scrollbar-track{background:var(--bg2)}
 ::-webkit-scrollbar-thumb{background:var(--line2);border:2px solid var(--bg2)}
-::-webkit-scrollbar-thumb:hover{background:var(--gold-dim)}
+::-webkit-scrollbar-thumb:hover{background:var(--rot-dim)}
 
 /* ---- CRT scanlines + vignette over everything ---- */
 #scanlines{position:fixed;inset:0;pointer-events:none;z-index:999;
   background:
     repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),
-    radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.42) 100%);
+    radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.45) 100%);
   mix-blend-mode:multiply;animation:flicker 9s infinite}
 @keyframes flicker{
   0%,100%{opacity:1} 92%{opacity:1} 93%{opacity:.82} 94%{opacity:1}
   96%{opacity:.9} 97%{opacity:1}}
+
+/* ---- boot overlay ---- */
+#boot{position:fixed;inset:0;background:#030303;z-index:1000;display:flex;
+  flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  cursor:pointer;transition:opacity .35s}
+#boot.fade{opacity:0}
+#boot-skull{color:var(--ink);font-size:12px;line-height:1.12;
+  text-shadow:0 0 14px rgba(207,200,184,.25);animation:skullbreathe 3s ease-in-out infinite}
+@keyframes skullbreathe{50%{text-shadow:0 0 22px rgba(212,59,42,.4)}}
+#boot-lines{color:var(--rot);font-size:12.5px;line-height:1.7;min-height:96px;
+  width:340px;white-space:pre-wrap}
+#boot-lines::after{content:"█";animation:cursor 1s steps(1) infinite}
+#boot-hint{color:var(--faint);font-size:10.5px;letter-spacing:.2em}
 
 /* ---- glitch text ---- */
 .glitch{position:relative;display:inline-block}
 .glitch::before,.glitch::after{content:attr(data-text);position:absolute;
   inset:0;overflow:hidden;opacity:0;pointer-events:none}
 .glitch::before{color:var(--blood);z-index:-1}
-.glitch::after{color:#5a8f9d;z-index:-2}
-.glitch:hover::before,.glitch::before{animation:glitch-a 4.5s infinite steps(1)}
-.glitch:hover::after,.glitch::after{animation:glitch-b 4.5s infinite steps(1)}
+.glitch::after{color:#5d7d5a;z-index:-2}
+.glitch::before{animation:glitch-a 4.5s infinite steps(1)}
+.glitch::after{animation:glitch-b 4.5s infinite steps(1)}
 @keyframes glitch-a{
   0%,88%,100%{opacity:0;transform:none;clip-path:none}
   89%{opacity:.9;transform:translate(-2px,1px);clip-path:inset(10% 0 55% 0)}
@@ -54,51 +67,55 @@ body{background:var(--bg);color:var(--ink);font-family:var(--mono);
 
 /* ---- widgets ---- */
 button{background:transparent;color:var(--dim);border:1px solid var(--line2);
-  border-radius:0;padding:6px 12px;cursor:pointer;font-size:12px;
+  border-radius:0;padding:6px 10px;cursor:pointer;font-size:12px;
   font-family:var(--mono);letter-spacing:.08em;text-transform:uppercase;
-  transition:color .12s,border-color .12s,background .12s}
+  white-space:nowrap;transition:color .12s,border-color .12s,background .12s}
 button::before{content:"[ ";color:var(--faint)}
 button::after{content:" ]";color:var(--faint)}
-button:hover{color:var(--ink);border-color:var(--gold-dim);background:rgba(200,169,90,.05)}
-button:hover::before,button:hover::after{color:var(--gold)}
+button:hover{color:var(--ink);border-color:var(--rot-dim);background:rgba(143,174,112,.05)}
+button:hover::before,button:hover::after{color:var(--rot)}
 button.primary{color:var(--blood);border-color:var(--blood-dim)}
 button.primary::before,button.primary::after{color:var(--blood-dim)}
 button.primary:hover{color:#ff6a50;border-color:var(--blood);
-  background:rgba(224,74,52,.08);box-shadow:0 0 14px rgba(224,74,52,.25)}
+  background:rgba(212,59,42,.08);box-shadow:0 0 14px rgba(212,59,42,.25)}
 input,select,textarea{background:var(--bg2);color:var(--ink);
   border:1px solid var(--line2);border-radius:0;padding:6px 9px;
   font-size:12.5px;font-family:var(--mono)}
 textarea{resize:none}
-input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold-dim);
-  box-shadow:0 0 0 1px rgba(200,169,90,.15)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--rot-dim);
+  box-shadow:0 0 0 1px rgba(143,174,112,.15)}
 select option{background:var(--bg2)}
 .hidden{display:none!important}
 .spacer{flex:1}
 .sep{width:1px;height:22px;background:var(--line2);margin:0 4px}
 .mono{font-family:var(--mono)}
+.deco{color:var(--faint)}
 
 /* ---- top bar ---- */
 #topbar{display:flex;align-items:center;gap:14px;padding:10px 16px;
-  background:linear-gradient(180deg,#0d0908,#080605);
+  background:linear-gradient(180deg,#0c0a09,#060505);
   border-bottom:1px solid var(--line2);flex-shrink:0}
 .brand{font-size:1rem;letter-spacing:.14em;color:var(--ink);white-space:nowrap;
-  text-shadow:0 0 12px rgba(224,74,52,.25)}
+  text-shadow:0 0 12px rgba(212,59,42,.25)}
 #tabs{display:flex;gap:0;border:1px solid var(--line2)}
 .tab{border:none;padding:6px 16px}
 .tab::before,.tab::after{content:""}
-.tab.active{color:var(--blood);background:rgba(224,74,52,.09);
-  text-shadow:0 0 8px var(--blood-glow)}
-#editor-controls{display:flex;align-items:center;gap:8px}
-#ritual-name{width:190px;letter-spacing:.04em;color:var(--gold)}
+.tab.active{color:var(--blood);background:rgba(212,59,42,.09);
+  text-shadow:0 0 8px var(--blood-glow);animation:tabpulse 3.5s ease-in-out infinite}
+@keyframes tabpulse{50%{text-shadow:0 0 13px var(--blood-glow)}}
+#editor-controls{display:flex;align-items:center;gap:6px;min-width:0}
+#editor-controls button{padding:6px 7px;letter-spacing:.04em}
+#ritual-name{width:150px;letter-spacing:.04em;color:var(--rot)}
+#btn-lang{padding:6px 8px}
 
 /* ---- dashboard ---- */
 #view-dashboard{flex:1;overflow-y:auto;padding:26px 30px;min-height:0}
 #hero{display:flex;gap:34px;align-items:center;margin-bottom:26px;
   border:1px solid var(--line);background:
-    linear-gradient(180deg,rgba(20,14,12,.6),rgba(8,5,4,.2));
+    linear-gradient(180deg,rgba(16,13,11,.6),rgba(6,5,4,.2));
   padding:20px 26px;position:relative}
-#hero::before{content:"┌";position:absolute;top:-1px;left:-1px;color:var(--gold-dim)}
-#hero::after{content:"┘";position:absolute;bottom:-1px;right:-1px;color:var(--gold-dim)}
+#hero::before{content:"┌";position:absolute;top:-1px;left:-1px;color:var(--blood-dim)}
+#hero::after{content:"┘";position:absolute;bottom:-1px;right:-1px;color:var(--blood-dim)}
 #ascii-sigil{color:var(--blood);font-size:10.5px;line-height:1.05;
   text-shadow:0 0 9px var(--blood-glow);flex-shrink:0;user-select:none}
 #hero-copy{max-width:430px}
@@ -117,20 +134,20 @@ select option{background:var(--bg2)}
   letter-spacing:.05em}
 .stat span{color:var(--faint);font-size:10.5px;letter-spacing:.14em;
   text-transform:uppercase}
-.stat.ok b{color:var(--phos);text-shadow:0 0 10px rgba(143,217,138,.3)}
+.stat.ok b{color:var(--phos);text-shadow:0 0 10px rgba(134,209,126,.3)}
 .stat.bad b{color:var(--blood);text-shadow:0 0 10px var(--blood-glow)}
 
 #boards{display:flex;gap:22px;align-items:flex-start}
 .board{border:1px solid var(--line);background:var(--panel);width:340px;flex-shrink:0}
 .board.grow{flex:1;width:auto;min-width:0}
-.board h2{font-size:11.5px;letter-spacing:.22em;color:var(--gold);
+.board h2{font-size:11.5px;letter-spacing:.22em;color:var(--rot);
   padding:10px 14px;border-bottom:1px solid var(--line);font-weight:normal}
 .board-body{padding:10px 12px;max-height:52vh;overflow-y:auto}
-.empty{color:var(--faint);font-size:11.5px;padding:12px 4px}
+.empty{color:var(--faint);font-size:11.5px;padding:12px 4px;white-space:pre-wrap}
 
 .rit-card{border:1px solid var(--line);padding:9px 12px;margin-bottom:8px;
   background:var(--bg2);transition:border-color .12s}
-.rit-card:hover{border-color:var(--gold-dim)}
+.rit-card:hover{border-color:var(--rot-dim)}
 .rit-card .name{color:var(--ink);letter-spacing:.06em}
 .rit-card .meta{color:var(--faint);font-size:10.5px;margin:3px 0 7px}
 .rit-card .actions{display:flex;gap:6px}
@@ -138,7 +155,7 @@ select option{background:var(--bg2)}
 
 .run-row{display:flex;align-items:center;gap:12px;padding:7px 8px;
   border-bottom:1px dashed var(--line);font-size:12px}
-.run-row:hover{background:rgba(200,169,90,.03)}
+.run-row:hover{background:rgba(143,174,112,.03)}
 .run-row .st{width:14px;text-align:center}
 .run-row .st.ok{color:var(--phos)} .run-row .st.bad{color:var(--blood)}
 .run-row .st.live{color:var(--amber);animation:cursor 1s steps(1) infinite}
@@ -150,14 +167,14 @@ select option{background:var(--bg2)}
 .run-row button{padding:2px 7px;font-size:10.5px}
 
 /* ---- inspector modal ---- */
-#inspector{position:fixed;inset:0;background:rgba(2,1,1,.78);z-index:60;
+#inspector{position:fixed;inset:0;background:rgba(2,2,2,.8);z-index:60;
   display:flex;align-items:center;justify-content:center}
 #inspector-panel{width:min(1060px,94vw);height:min(640px,88vh);
   background:var(--panel);border:1px solid var(--line2);display:flex;
-  flex-direction:column;box-shadow:0 0 60px rgba(224,74,52,.12)}
+  flex-direction:column;box-shadow:0 0 60px rgba(212,59,42,.12)}
 #inspector-panel header{display:flex;align-items:center;gap:10px;
   padding:10px 14px;border-bottom:1px solid var(--line)}
-#inspector-title{color:var(--gold);letter-spacing:.14em;font-size:12px}
+#inspector-title{color:var(--rot);letter-spacing:.14em;font-size:12px}
 #inspector-body{flex:1;display:flex;gap:14px;padding:14px;min-height:0}
 #inspector-body .col{flex:1;display:flex;flex-direction:column;min-width:0}
 #inspector-body h3{color:var(--dim);font-size:10.5px;letter-spacing:.2em;
@@ -170,7 +187,7 @@ select option{background:var(--bg2)}
 #editor-main{flex:1;display:flex;min-height:0}
 #palette{width:216px;background:var(--panel);border-right:1px solid var(--line);
   padding:14px 12px;overflow-y:auto;flex-shrink:0}
-#palette h2,#props h2{font-weight:normal;color:var(--gold);
+#palette h2,#props h2{font-weight:normal;color:var(--rot);
   font-size:11px;margin:16px 0 8px;letter-spacing:.22em}
 #palette h2:first-child{margin-top:0}
 .add-node{display:block;width:100%;text-align:left;margin-bottom:6px;padding:8px 10px;
@@ -185,11 +202,15 @@ select option{background:var(--bg2)}
 #help b{color:var(--dim)}
 
 #canvas-wrap{flex:1;position:relative;min-width:0;background:
-  radial-gradient(circle,#191210 1px,transparent 1px) 0 0/26px 26px,
-  radial-gradient(ellipse at 50% 40%,rgba(224,74,52,.03),transparent 60%),var(--bg)}
+  radial-gradient(circle,#131110 1px,transparent 1px) 0 0/26px 26px,
+  radial-gradient(ellipse at 50% 40%,rgba(212,59,42,.03),transparent 60%),var(--bg)}
 #canvas{width:100%;height:100%;display:block;outline:none}
+#canvas-tools{position:absolute;top:12px;right:12px;display:flex;
+  flex-direction:column;gap:4px}
+#canvas-tools button{padding:3px 9px;font-size:13px;background:rgba(5,5,5,.85)}
+#canvas-tools button::before,#canvas-tools button::after{content:""}
 #status{position:absolute;left:14px;bottom:12px;color:var(--dim);font-size:11.5px;
-  background:rgba(6,4,4,.94);padding:6px 12px;border:1px solid var(--line2);
+  background:rgba(5,5,5,.94);padding:6px 12px;border:1px solid var(--line2);
   max-width:70%;pointer-events:none;opacity:0;transition:opacity .2s}
 #status.show{opacity:1}
 #status.err{color:#ff8a76;border-color:var(--blood-dim)}
@@ -208,42 +229,51 @@ select option{background:var(--bg2)}
 #props .row input,#props .row select{flex:1;min-width:0}
 #props .row button{padding:4px 9px;flex-shrink:0}
 #props .danger{margin-top:18px;border-color:var(--blood-dim);color:var(--blood);width:100%}
-#props .danger:hover{background:rgba(224,74,52,.08)}
+#props .danger:hover{background:rgba(212,59,42,.08)}
 #props .note{color:var(--faint);font-size:11px;margin-top:6px;line-height:1.5}
 #props .add-row{margin-top:6px;width:100%}
-#props .subhead{color:var(--gold-dim);font-size:10.5px;letter-spacing:.2em;
+#props .subhead{color:var(--rot-dim);font-size:10.5px;letter-spacing:.2em;
   margin:18px 0 2px;border-top:1px dashed var(--line);padding-top:12px}
 
 /* ---- canvas elements ---- */
 .node rect.body{fill:var(--bg3);stroke:var(--line2);stroke-width:1.2}
-.node.selected rect.body{stroke:var(--gold)}
+.node.selected rect.body{stroke:var(--ink)}
 .node text{fill:var(--ink);font-size:12.5px;font-family:var(--mono);
   pointer-events:none;letter-spacing:.04em}
 .node .ntype{fill:var(--faint);font-size:9px;letter-spacing:.22em}
 .node .glyph{font-size:13px}
-.node.k-oracle .glyph{fill:var(--gold)}
+.node.k-oracle .glyph{fill:var(--rot)}
 .node.k-spell .glyph{fill:var(--blood)}
 .node.k-transform .glyph{fill:var(--dim)}
-.node .corners{fill:none;stroke:var(--gold-dim);stroke-width:1.3;opacity:.7}
+.node .corners{fill:none;stroke:#55503f;stroke-width:1.3;opacity:.7}
+.node.selected .corners{stroke:var(--ink)}
 .node .join-tag{fill:var(--amber);font-size:9px;letter-spacing:.14em}
 .node.running rect.body{stroke:var(--blood);stroke-width:1.6;
-  filter:drop-shadow(0 0 8px var(--blood-glow))}
+  animation:nodepulse 1s ease-in-out infinite}
+@keyframes nodepulse{
+  0%,100%{filter:drop-shadow(0 0 5px var(--blood-glow))}
+  50%{filter:drop-shadow(0 0 13px var(--blood-glow))}}
 .node.running .corners{stroke:var(--blood)}
+.node.running .port{animation:portpulse 1s ease-in-out infinite}
+@keyframes portpulse{50%{r:8}}
 .node.done rect.body{stroke:var(--phos-dim)}
 .node.done .corners{stroke:var(--phos-dim)}
 .node.failed rect.body{stroke:var(--blood);stroke-dasharray:4 3;stroke-width:1.8}
-.port{fill:var(--bg);stroke:var(--gold-dim);stroke-width:1.4;cursor:crosshair}
-.port:hover{fill:var(--gold)}
-.endpoint circle{fill:var(--bg2);stroke:var(--gold-dim);stroke-width:1.4}
-.endpoint text{fill:var(--gold);font-size:10.5px;letter-spacing:.24em;pointer-events:none}
+.port{fill:var(--bg);stroke:var(--rot-dim);stroke-width:1.4;cursor:crosshair}
+.port:hover{fill:var(--rot)}
+.endpoint circle{fill:var(--bg2);stroke:#55503f;stroke-width:1.4}
+.endpoint text{fill:var(--ink);font-size:10.5px;letter-spacing:.24em;pointer-events:none}
 .endpoint.running circle{stroke:var(--blood);filter:drop-shadow(0 0 7px var(--blood-glow))}
-.edge{fill:none;stroke:#463830;stroke-width:1.5;marker-end:url(#arrow);cursor:pointer}
-.edge.router{stroke:var(--gold-dim);stroke-dasharray:6 5}
-.edge.active{stroke:var(--blood);stroke-width:2}
+.edge{fill:none;stroke:#403a30;stroke-width:1.5;marker-end:url(#arrow);cursor:pointer}
+.edge.router{stroke:var(--rot-dim);stroke-dasharray:6 5;
+  animation:ants 1.6s linear infinite}
+.edge.active{stroke:var(--blood);stroke-width:2;stroke-dasharray:7 4;
+  animation:ants .55s linear infinite}
+@keyframes ants{to{stroke-dashoffset:-11}}
 .edge-hit{fill:none;stroke:transparent;stroke-width:13;cursor:pointer}
 .edge-label{fill:var(--faint);font-size:10px;font-family:var(--mono)}
 .draft-edge{fill:none;stroke:var(--blood);stroke-width:1.4;stroke-dasharray:4 4;
-  pointer-events:none}
+  pointer-events:none;animation:ants .5s linear infinite}
 .canvas-noise{fill:var(--faint);opacity:.16;font-size:10px;
   font-family:var(--mono);pointer-events:none;user-select:none}
 
@@ -252,7 +282,7 @@ select option{background:var(--bg2)}
   display:flex;gap:14px;padding:12px 16px;flex-shrink:0}
 #runbar .col{display:flex;flex-direction:column;width:230px;min-width:0}
 #runbar .col.grow{flex:1;width:auto}
-#runbar h3{font-weight:normal;color:var(--gold);font-size:10.5px;
+#runbar h3{font-weight:normal;color:var(--rot);font-size:10.5px;
   letter-spacing:.2em;margin-bottom:6px}
 #runbar .hint{color:var(--faint);font-size:10px;text-transform:none}
 #runbar textarea{flex:1;font-size:11.5px}
@@ -267,12 +297,17 @@ select option{background:var(--bg2)}
 #log .t-SigilCompleted{color:var(--phos)}
 #log .t-SigilRetried,#log .t-DeltaRejected{color:var(--amber)}
 #log .t-TokenEmitted{color:var(--ink)}
-#log .t-RiteManifested{color:var(--gold)}
+#log .t-RiteManifested{color:var(--rot)}
 #log .t-RunFailed{color:#ff8a76}
 #log .t-info{color:var(--faint)}
 
 /* ---- status line ---- */
 #statusline{display:flex;gap:14px;padding:5px 14px;font-size:10.5px;
-  color:var(--faint);background:#080606;border-top:1px solid var(--line);
-  letter-spacing:.08em;flex-shrink:0}
+  color:var(--faint);background:#070606;border-top:1px solid var(--line);
+  letter-spacing:.08em;flex-shrink:0;align-items:center}
 #sl-left{color:var(--dim)}
+#sl-skull{color:var(--dim);animation:skullflicker 4s steps(1) infinite}
+@keyframes skullflicker{
+  0%,100%{opacity:.85} 46%{opacity:.85} 48%{opacity:.3} 50%{opacity:.85}
+  81%{opacity:.85} 83%{opacity:.45} 85%{opacity:.85}}
+#sl-spin{color:var(--amber);width:12px}

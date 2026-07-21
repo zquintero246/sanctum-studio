@@ -23,7 +23,9 @@ python -m venv .venv
 
 You land on the **dashboard**: rites inscribed in the library, the
 invocation log (inspect any past run — full omen stream, final Aether,
-one-click execution trace), and the chamber's stats. Switch to the
+one-click execution trace), and the chamber's stats. The UI is
+**bilingual** — English/Spanish, auto-detected from the browser and
+switchable from the top bar (`?lang=es` forces it). Switch to the
 **rite editor**, open the **EXAMPLES…** menu, load `scouts-join`, press
 **▶ INVOKE**, and watch a fan-out converge through a wait-all barrier —
 no model needed. `counter-loop` is the minimal cycle, `writer-critic` a
@@ -99,7 +101,8 @@ Run the tests:
 
 v0.2 adds the dashboard + chronicle (run history, inspector, traces), the
 rituals library, wait-all joins, per-node policies and redaction wards —
-and the studio's own visual identity. Still ahead (the engine already
+and the studio's own necro-terminal identity (boot sequence, animated
+ASCII sigil, ES/EN interface, canvas pan/zoom/fit, undo, grid snap). Still ahead (the engine already
 supports most of it): Codex-backed pause/resume and time-travel from the
 canvas, `summon` entities as single nodes (pending the engine's
 Circle/subgraph feature), and multi-oracle runs. The spec format is the

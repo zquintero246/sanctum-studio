@@ -1,20 +1,240 @@
-/* SANCTUM://STUDIO — canvas editor + live run viewer + chronicle dashboard.
+/* SANCTVM://STUDIO — canvas editor + live run viewer + chronicle dashboard.
    Vanilla JS on purpose: local-first, no build step, no external requests. */
 "use strict";
 
+/* ------------------------------------------------------------- i18n */
+
+const STR = {
+  en: {
+    "tab.dashboard": "DASHBOARD", "tab.editor": "RITE EDITOR",
+    "top.examples": "EXAMPLES…", "top.new": "NEW", "top.open": "OPEN",
+    "top.export": "EXPORT", "top.inscribe": "INSCRIBE",
+    "top.validate": "VALIDATE", "top.invoke": "▶ INVOKE",
+    "hero.overline": "// local-first agent orchestration",
+    "hero.title": "THE CHAMBER",
+    "hero.blurb": "Draw the circle. Bind the sigils. Invoke — and watch every superstep of the rite unfold live. Nothing leaves this machine.",
+    "hero.new": "+ DRAW A NEW RITE", "hero.refresh": "↻ REFRESH",
+    "stat.rituals": "rites inscribed", "stat.runs": "invocations",
+    "stat.manifested": "manifested", "stat.failed": "failed",
+    "stat.supersteps": "supersteps run", "stat.spells": "spells in grimoire",
+    "board.library": "RITUALS LIBRARY", "board.log": "INVOCATION LOG",
+    "lib.empty": "// nothing inscribed yet — draw a rite and press INSCRIBE",
+    "lib.sigils": (n) => `${n} sigil${n === 1 ? "" : "s"}`,
+    "lib.inscribed": (ago) => `inscribed ${ago}`,
+    "lib.open": "open", "lib.burn": "burn",
+    "runs.empty": "// no invocations recorded",
+    "runs.steps": (n) => `${n} steps`,
+    "runs.inspect": "inspect", "runs.trace": "trace",
+    "insp.trace": "OPEN TRACE", "insp.omens": "OMEN STREAM",
+    "insp.aether": "FINAL AETHER", "insp.noomens": "// no omens recorded",
+    "insp.more": (n) => `… ${n} more omens`,
+    "grimoire.line": (path, n) => `$ grimoire bound :: ${path} :: ${n} spells`,
+    "grimoire.none": "$ no grimoire found — set SANCTUM_STUDIO_GRIMOIRE",
+    "grimoire.offline": "$ backend offline — start `python -m studio.app`",
+    "pal.oracle": "consult the LLM", "pal.transform": "shape the Aether",
+    "pal.spell": "cast a tool", "pal.grimoire": "GRIMOIRE", "pal.howto": "HOW TO",
+    "pal.nogrimoire": "no grimoire found", "pal.offline": "backend offline",
+    "help.text": "Drag nodes to place them. Drag from a node's <b>right port</b> onto another node to bind an edge; drag from <b>START</b> to choose the entry. Double-click an edge to sever it. <b>Drag empty canvas</b> to pan, <b>wheel</b> to zoom, <b>Ctrl+Z</b> to undo. Select a node to configure it — or click empty canvas for ritual settings.",
+    "run.input": "INITIAL AETHER", "run.log": "RUN LOG",
+    "run.scripted": "scripted — fixed responses, no model",
+    "run.openai": "openai-compatible — llama-server, ollama /v1…",
+    "run.scriptph": "one response per line, consumed in order by every oracle sigil",
+    "live": "(live)",
+    "sl.dashboard": "SANCTVM STUDIO v0.2 — the chamber is open",
+    "sl.editor": (name) => `RITE EDITOR — ${name}`,
+    "sl.right": "⚑ local-only · no telemetry",
+    "sl.invoking": (id) => `▶ invoking ${id}…`,
+    "sl.done": "✦ rite manifested · ⚑ local-only",
+    "sl.failed": "☠ invocation failed · ⚑ local-only",
+    "st.startend": "START cannot bind directly to END.",
+    "st.routed": (id) => `'${id}' routes conditionally — edit its rules in the panel instead.`,
+    "st.routeredges": "Router edges are edited in the panel →",
+    "st.taken": (id) => `'${id}' is taken.`,
+    "st.badjson": (msg) => `Initial Aether is not valid JSON: ${msg}`,
+    "st.valid": "The Ritual compiles: the graph is sound.",
+    "st.inscribed": (f) => `Inscribed into the library as ${f}.`,
+    "st.inscribefail": "Could not inscribe the ritual.",
+    "st.loadfail": (msg) => `Could not load spec: ${msg}`,
+    "st.undo": "Undone.", "st.nothingundo": "Nothing to undo.",
+    "log.started": (id) => `invocation started (run ${id})`,
+    "log.began": (id) => `rite began — invocation ${id}`,
+    "log.superstep": (n, f) => `── superstep ${n}: {${f}}`,
+    "log.sigilbegan": (s) => `   ${s} began`,
+    "log.retry": (n, s, c) => `   retry #${n} of ${s} (${c})`,
+    "log.veto": (s, w, r) => `   delta of ${s} VETOED by ${w}: ${r}`,
+    "log.seal": (id) => `   seal ${id} written`,
+    "log.manifested": "✦ rite manifested",
+    "props.ritual": "RITUAL", "props.canvas": "canvas settings",
+    "props.limit": "Recursion limit",
+    "props.conduits": "Conduits", "props.conduits.hint": "(state channels & reducers)",
+    "props.noconduits": "No conduits declared: every key defaults to overwrite. Declare one to append, add or merge instead.",
+    "props.addconduit": "+ conduit",
+    "props.conduitnote": "Sigils write partial deltas; each conduit's reducer decides how a delta merges into the Aether. <b>append</b> accumulates lists, <b>add</b> sums (loop counters!), <b>merge_dict</b> merges dicts.",
+    "props.wards": "░ WARDS — REDACTION",
+    "props.nowards": "No redaction patterns. Every delta that matches a pattern is masked to [REDACTED] before it touches the Aether, the Seals or the logs.",
+    "props.addpattern": "+ pattern",
+    "props.name": "Name", "props.sigil": (t) => `${t} sigil`,
+    "props.role": "System role (optional)", "props.prompt": "Prompt — use {aether_keys}",
+    "props.outresp": "Write response to key", "props.mode": "Mode",
+    "props.modetpl": "template (render text)", "props.modeval": "literal value (JSON)",
+    "props.template": "Template — use {aether_keys}", "props.value": "Value (JSON)",
+    "props.outkey": "Write to key", "props.spell": "Spell",
+    "props.args": "Arguments — values are templates", "props.addarg": "+ argument",
+    "props.outresult": "Write result to key", "props.routing": "Routing",
+    "props.static": "static edges (drag on canvas)", "props.router": "conditional router",
+    "props.addrule": "+ rule", "props.default": "Default target",
+    "props.rulenote": "Rules check the Aether after each superstep, first match wins. Targeting this sigil from itself (via another sigil) closes a loop.",
+    "props.joinhead": "░ JOIN & RESILIENCE", "props.join": "Fan-in join",
+    "props.joinany": "any — run on first activation",
+    "props.joinall": "all — wait for every static predecessor",
+    "props.joinnote": "join=all turns this sigil into a barrier: it runs once, after ALL incoming static edges have fired (uneven branches welcome).",
+    "props.timeout": "timeout s", "props.retries": "retries",
+    "props.onerror": "On definitive failure, run",
+    "props.fail": "— fail the invocation —",
+    "props.duplicate": "Duplicate sigil", "props.remove": "Remove sigil",
+    "boot.lines": ["> opening the sanctum…", "> binding the grimoire…",
+      "> tracing the circle…", "> the chamber is ready."],
+    "boot.skip": "[ click to skip ]",
+    "ago.s": (n) => `${n}s ago`, "ago.m": (n) => `${n}m ago`,
+    "ago.h": (n) => `${n}h ago`, "ago.d": (n) => `${n}d ago`,
+  },
+  es: {
+    "tab.dashboard": "TABLERO", "tab.editor": "EDITOR DEL RITO",
+    "top.examples": "EJEMPLOS…", "top.new": "NUEVO", "top.open": "ABRIR",
+    "top.export": "EXPORTAR", "top.inscribe": "INSCRIBIR",
+    "top.validate": "VALIDAR", "top.invoke": "▶ INVOCAR",
+    "hero.overline": "// orquestación de agentes, local-first",
+    "hero.title": "LA CÁMARA",
+    "hero.blurb": "Traza el círculo. Liga los sigils. Invoca — y mira cada superstep del rito desplegarse en vivo. Nada sale de esta máquina.",
+    "hero.new": "+ TRAZAR UN RITO", "hero.refresh": "↻ REFRESCAR",
+    "stat.rituals": "ritos inscritos", "stat.runs": "invocaciones",
+    "stat.manifested": "manifestados", "stat.failed": "fallidos",
+    "stat.supersteps": "supersteps", "stat.spells": "spells en el grimorio",
+    "board.library": "BIBLIOTECA DE RITOS", "board.log": "CRÓNICA DE INVOCACIONES",
+    "lib.empty": "// aún no hay nada inscrito — traza un rito y pulsa INSCRIBIR",
+    "lib.sigils": (n) => `${n} sigil${n === 1 ? "" : "s"}`,
+    "lib.inscribed": (ago) => `inscrito ${ago}`,
+    "lib.open": "abrir", "lib.burn": "quemar",
+    "runs.empty": "// no hay invocaciones registradas",
+    "runs.steps": (n) => `${n} pasos`,
+    "runs.inspect": "inspección", "runs.trace": "traza",
+    "insp.trace": "VER TRAZA", "insp.omens": "FLUJO DE OMENS",
+    "insp.aether": "AETHER FINAL", "insp.noomens": "// sin omens registrados",
+    "insp.more": (n) => `… ${n} omens más`,
+    "grimoire.line": (path, n) => `$ grimorio ligado :: ${path} :: ${n} spells`,
+    "grimoire.none": "$ no hay grimorio — define SANCTUM_STUDIO_GRIMOIRE",
+    "grimoire.offline": "$ backend caído — lanza `python -m studio.app`",
+    "pal.oracle": "consulta al LLM", "pal.transform": "moldea el Aether",
+    "pal.spell": "lanza una herramienta", "pal.grimoire": "GRIMORIO", "pal.howto": "CÓMO SE USA",
+    "pal.nogrimoire": "no hay grimorio", "pal.offline": "backend caído",
+    "help.text": "Arrastra los nodos para colocarlos. Arrastra desde el <b>puerto derecho</b> de un nodo hasta otro para ligar un edge; arrastra desde <b>START</b> para elegir la entrada. Doble clic sobre un edge lo corta. <b>Arrastra el lienzo vacío</b> para desplazarte, <b>rueda</b> para zoom, <b>Ctrl+Z</b> deshace. Selecciona un nodo para configurarlo — o clic en el lienzo vacío para los ajustes del ritual.",
+    "run.input": "AETHER INICIAL", "run.log": "REGISTRO",
+    "run.scripted": "guionado — respuestas fijas, sin modelo",
+    "run.openai": "openai-compatible — llama-server, ollama /v1…",
+    "run.scriptph": "una respuesta por línea, consumidas en orden por cada sigil oracle",
+    "live": "(en vivo)",
+    "sl.dashboard": "SANCTVM STUDIO v0.2 — la cámara está abierta",
+    "sl.editor": (name) => `EDITOR DEL RITO — ${name}`,
+    "sl.right": "⚑ solo local · sin telemetría",
+    "sl.invoking": (id) => `▶ invocando ${id}…`,
+    "sl.done": "✦ rito manifestado · ⚑ solo local",
+    "sl.failed": "☠ invocación fallida · ⚑ solo local",
+    "st.startend": "START no puede ligarse directo a END.",
+    "st.routed": (id) => `'${id}' enruta condicionalmente — edita sus reglas en el panel.`,
+    "st.routeredges": "Los edges del router se editan en el panel →",
+    "st.taken": (id) => `'${id}' ya está ocupado.`,
+    "st.badjson": (msg) => `El Aether inicial no es JSON válido: ${msg}`,
+    "st.valid": "El Ritual compila: el grafo es sólido.",
+    "st.inscribed": (f) => `Inscrito en la biblioteca como ${f}.`,
+    "st.inscribefail": "No se pudo inscribir el ritual.",
+    "st.loadfail": (msg) => `No se pudo cargar el spec: ${msg}`,
+    "st.undo": "Deshecho.", "st.nothingundo": "Nada que deshacer.",
+    "log.started": (id) => `invocación iniciada (run ${id})`,
+    "log.began": (id) => `el rito comenzó — invocación ${id}`,
+    "log.superstep": (n, f) => `── superstep ${n}: {${f}}`,
+    "log.sigilbegan": (s) => `   ${s} comenzó`,
+    "log.retry": (n, s, c) => `   reintento #${n} de ${s} (${c})`,
+    "log.veto": (s, w, r) => `   delta de ${s} VETADO por ${w}: ${r}`,
+    "log.seal": (id) => `   seal ${id} escrito`,
+    "log.manifested": "✦ el rito se manifestó",
+    "props.ritual": "RITUAL", "props.canvas": "ajustes del lienzo",
+    "props.limit": "Límite de recursión",
+    "props.conduits": "Conduits", "props.conduits.hint": "(canales de estado y reducers)",
+    "props.noconduits": "Sin conduits declarados: toda clave usa overwrite por defecto. Declara uno para append, add o merge.",
+    "props.addconduit": "+ conduit",
+    "props.conduitnote": "Los sigils escriben deltas parciales; el reducer de cada conduit decide cómo se funde el delta en el Aether. <b>append</b> acumula listas, <b>add</b> suma (¡contadores de ciclo!), <b>merge_dict</b> funde dicts.",
+    "props.wards": "░ WARDS — REDACCIÓN",
+    "props.nowards": "Sin patrones de redacción. Todo delta que calce con un patrón se enmascara a [REDACTED] antes de tocar el Aether, los Seals o los logs.",
+    "props.addpattern": "+ patrón",
+    "props.name": "Nombre", "props.sigil": (t) => `sigil ${t}`,
+    "props.role": "Rol de sistema (opcional)", "props.prompt": "Prompt — usa {claves_del_aether}",
+    "props.outresp": "Escribir respuesta en la clave", "props.mode": "Modo",
+    "props.modetpl": "plantilla (renderiza texto)", "props.modeval": "valor literal (JSON)",
+    "props.template": "Plantilla — usa {claves_del_aether}", "props.value": "Valor (JSON)",
+    "props.outkey": "Escribir en la clave", "props.spell": "Spell",
+    "props.args": "Argumentos — los valores son plantillas", "props.addarg": "+ argumento",
+    "props.outresult": "Escribir resultado en la clave", "props.routing": "Enrutado",
+    "props.static": "edges estáticos (arrastra en el lienzo)", "props.router": "router condicional",
+    "props.addrule": "+ regla", "props.default": "Destino por defecto",
+    "props.rulenote": "Las reglas revisan el Aether tras cada superstep; gana la primera que calce. Apuntar de vuelta a este sigil (vía otro) cierra un ciclo.",
+    "props.joinhead": "░ JOIN Y RESILIENCIA", "props.join": "Join de entrada (fan-in)",
+    "props.joinany": "any — corre a la primera activación",
+    "props.joinall": "all — espera a todos los predecesores estáticos",
+    "props.joinnote": "join=all vuelve este sigil una barrera: corre una sola vez, cuando TODOS sus edges estáticos entrantes han disparado (ramas desiguales bienvenidas).",
+    "props.timeout": "timeout s", "props.retries": "reintentos",
+    "props.onerror": "Si falla en definitiva, ejecutar",
+    "props.fail": "— fallar la invocación —",
+    "props.duplicate": "Duplicar sigil", "props.remove": "Eliminar sigil",
+    "boot.lines": ["> abriendo el sanctum…", "> ligando el grimorio…",
+      "> trazando el círculo…", "> la cámara está lista."],
+    "boot.skip": "[ clic para saltar ]",
+    "ago.s": (n) => `hace ${n}s`, "ago.m": (n) => `hace ${n}m`,
+    "ago.h": (n) => `hace ${n}h`, "ago.d": (n) => `hace ${n}d`,
+  },
+};
+
+const urlLang = new URLSearchParams(location.search).get("lang");
+let lang = urlLang || localStorage.getItem("studio-lang")
+  || ((navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en");
+if (!STR[lang]) lang = "en";
+if (urlLang && STR[urlLang]) localStorage.setItem("studio-lang", urlLang);
+
+function t(key, ...args) {
+  const value = STR[lang][key] ?? STR.en[key] ?? key;
+  return typeof value === "function" ? value(...args) : value;
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  $("btn-lang").textContent = lang === "es" ? "EN" : "ES";
+  $("hero-title").textContent = t("hero.title");
+  $("hero-title").dataset.text = t("hero.title");
+  $("help-text").innerHTML = t("help.text");
+  $("oracle-script").placeholder = t("run.scriptph");
+  $("live-hint").textContent = t("live");
+  $("sl-right").textContent = t("sl.right");
+}
+
 /* ------------------------------------------------------------ state */
 
-const NODE_W = 150, NODE_H = 56;
+const NODE_W = 150, NODE_H = 56, GRID = 13;
 const GLYPHS = { oracle: "◆", spell: "✦", transform: "≡" };
 
 let spec = null;            // the ritual spec being edited
 let selected = null;        // node id | "__META__" | null
 let grimoire = [];          // spell schemas from /api/spells
-let drag = null;            // {kind:"node"|"edge", ...}
+let drag = null;            // {kind:"node"|"edge"|"pan", ...}
 let eventSource = null;     // active run stream
 let noiseGlyphs = null;     // static decorative canvas glyphs
 let sigilTimer = null;      // ascii sigil animation
 let sigilT = 0;
+let spinTimer = null;       // statusline spinner during runs
+const undoStack = [];
+
+const view = { x: 0, y: 0, scale: 1 };
 
 const $ = (id) => document.getElementById(id);
 const svg = $("canvas");
@@ -43,7 +263,23 @@ function persist() {
   localStorage.setItem("sanctum-studio-spec", JSON.stringify(spec));
 }
 
+function snapshot() {
+  undoStack.push(JSON.stringify(spec));
+  if (undoStack.length > 60) undoStack.shift();
+}
+
+function undo() {
+  const previous = undoStack.pop();
+  if (!previous) return status(t("st.nothingundo"), "");
+  spec = JSON.parse(previous);
+  selected = null;
+  persist();
+  render();
+  status(t("st.undo"), "ok");
+}
+
 function mutate(fn) {
+  snapshot();
   fn();
   persist();
   render();
@@ -65,15 +301,58 @@ function uniqueId(base) {
 
 function fmtAgo(ts) {
   const s = Math.max(0, (Date.now() / 1000) - ts);
-  if (s < 60) return `${Math.round(s)}s ago`;
-  if (s < 3600) return `${Math.round(s / 60)}m ago`;
-  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
-  return `${Math.round(s / 86400)}d ago`;
+  if (s < 60) return t("ago.s", Math.round(s));
+  if (s < 3600) return t("ago.m", Math.round(s / 60));
+  if (s < 86400) return t("ago.h", Math.round(s / 3600));
+  return t("ago.d", Math.round(s / 86400));
 }
 
 function fmtDur(s) {
   if (s == null) return "—";
   return s < 10 ? `${s.toFixed(2)}s` : `${Math.round(s)}s`;
+}
+
+/* ------------------------------------------------------------- boot */
+
+const BOOT_SKULL = String.raw`
+     ______
+  .-"      "-.
+ /            \
+|              |
+|,  .-.  .-.  ,|
+| )(_o/  \o_)( |
+|/     /\     \|
+(_     ^^     _)
+ \__|IIIIII|__/
+  | \IIIIII/ |
+  \          /
+   '--------'`;
+
+function bootSequence() {
+  if (sessionStorage.getItem("studio-booted")) return;
+  sessionStorage.setItem("studio-booted", "1");
+  const boot = $("boot");
+  boot.classList.remove("hidden");
+  $("boot-skull").textContent = BOOT_SKULL;
+  $("boot-hint").textContent = t("boot.skip");
+  const lines = t("boot.lines");
+  const target = $("boot-lines");
+  let li = 0, ci = 0, done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    clearInterval(typer);
+    boot.classList.add("fade");
+    setTimeout(() => boot.classList.add("hidden"), 380);
+  };
+  const typer = setInterval(() => {
+    if (li >= lines.length) { setTimeout(finish, 420); clearInterval(typer); return; }
+    ci++;
+    if (ci >= lines[li].length) { li++; ci = 0; }
+    target.textContent = lines.slice(0, li).join("\n")
+      + (li < lines.length ? (li ? "\n" : "") + lines[li].slice(0, ci) : "");
+  }, 14);
+  boot.addEventListener("click", finish);
 }
 
 /* ------------------------------------------------------------ views */
@@ -85,15 +364,14 @@ function showView(which) {
   $("editor-controls").classList.toggle("hidden", dashboard);
   $("tab-dashboard").classList.toggle("active", dashboard);
   $("tab-editor").classList.toggle("active", !dashboard);
-  $("sl-left").textContent = dashboard
-    ? "SANCTUM STUDIO v0.2 — the chamber is open"
-    : `RITE EDITOR — ${spec.name}`;
+  $("sl-left").textContent = dashboard ? t("sl.dashboard") : t("sl.editor", spec.name);
   if (dashboard) {
     loadDashboard();
     startSigil();
   } else {
     stopSigil();
     render();
+    requestAnimationFrame(updateView);
   }
 }
 
@@ -101,10 +379,21 @@ $("tab-dashboard").addEventListener("click", () => showView("dashboard"));
 $("tab-editor").addEventListener("click", () => showView("editor"));
 $("btn-open-editor").addEventListener("click", () => showView("editor"));
 $("btn-refresh").addEventListener("click", () => loadDashboard());
+$("btn-lang").addEventListener("click", () => {
+  lang = lang === "es" ? "en" : "es";
+  localStorage.setItem("studio-lang", lang);
+  applyLang();
+  const dashboard = !$("view-dashboard").classList.contains("hidden");
+  $("sl-left").textContent = dashboard ? t("sl.dashboard") : t("sl.editor", spec.name);
+  if (dashboard) loadDashboard(); else render();
+});
 
 /* ----------------------------------------------------- ascii sigil */
 
-function sigilFrame(t) {
+const MINI_SKULL = ["  ___  ", " /o o\\ ", " \\ ^ / ", "  |||  "];
+const MINI_SKULL_BLINK = ["  ___  ", " /- -\\ ", " \\ ^ / ", "  |||  "];
+
+function sigilFrame(tt) {
   const W = 37, H = 19, cx = (W - 1) / 2, cy = (H - 1) / 2, rx = 16, ry = 8.4;
   const grid = Array.from({ length: H }, () => Array(W).fill(" "));
   const put = (x, y, ch) => {
@@ -113,22 +402,27 @@ function sigilFrame(t) {
   };
   // three rotating spokes, drawn first so the rings write over them
   for (let s = 0; s < 3; s++) {
-    const a = t * 0.9 + (s * 2 * Math.PI) / 3;
-    for (let r = 3; r <= 12; r++)
+    const a = tt * 0.9 + (s * 2 * Math.PI) / 3;
+    for (let r = 6; r <= 12; r++)
       put(cx + Math.cos(a) * (r / 13) * rx, cy + Math.sin(a) * (r / 13) * ry, "·");
   }
   // inner ring, counter-rotating
   for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * 2 * Math.PI - t * 0.55;
-    put(cx + Math.cos(a) * rx * 0.55, cy + Math.sin(a) * ry * 0.55, i % 2 ? "∘" : "+");
+    const a = (i / 14) * 2 * Math.PI - tt * 0.55;
+    put(cx + Math.cos(a) * rx * 0.62, cy + Math.sin(a) * ry * 0.66, i % 2 ? "∘" : "+");
   }
   // outer ring: the litany, crawling around the circle
-  const litany = "SANCTVM·RITVS·AETHER·OMEN·SIGILLVM·";
+  const litany = "SANCTVM·RITVS·AETHER·OMEN·MORS·VITA·";
   for (let i = 0; i < litany.length; i++) {
-    const a = (i / litany.length) * 2 * Math.PI + t * 0.3;
+    const a = (i / litany.length) * 2 * Math.PI + tt * 0.3;
     put(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, litany[i]);
   }
-  put(cx, cy, "✦");
+  // the skull at the heart of the circle — it blinks
+  const skull = Math.floor(tt * 2) % 9 === 0 ? MINI_SKULL_BLINK : MINI_SKULL;
+  skull.forEach((row, r) => {
+    for (let c = 0; c < row.length; c++)
+      if (row[c] !== " ") put(cx - 3 + c, cy - 1.5 + r, row[c]);
+  });
   // dirt: a stray glitch block now and then
   if (Math.random() < 0.3)
     put(Math.random() * W, Math.random() * H, "▓▒░"[Math.floor(Math.random() * 3)]);
@@ -161,7 +455,7 @@ async function loadDashboard() {
       fetch("/api/runs").then((r) => r.json()),
     ]);
   } catch {
-    $("grimoire-line").textContent = "$ backend offline — start `python -m studio.app`";
+    $("grimoire-line").textContent = t("grimoire.offline");
     return;
   }
   $("stat-rituals").textContent = stats.rituals;
@@ -171,8 +465,8 @@ async function loadDashboard() {
   $("stat-supersteps").textContent = stats.supersteps;
   $("stat-spells").textContent = stats.spells;
   $("grimoire-line").textContent = stats.grimoire
-    ? `$ grimoire bound :: ${stats.grimoire} :: ${stats.spells} spells`
-    : "$ no grimoire found — set SANCTUM_STUDIO_GRIMOIRE";
+    ? t("grimoire.line", stats.grimoire, stats.spells)
+    : t("grimoire.none");
   renderLibrary(rituals);
   renderRuns(runs);
 }
@@ -180,16 +474,16 @@ async function loadDashboard() {
 function renderLibrary(rituals) {
   const box = $("library");
   if (!rituals.length) {
-    box.innerHTML = '<div class="empty">// nothing inscribed yet — draw a rite and press INSCRIBE</div>';
+    box.innerHTML = `<div class="empty">${esc(t("lib.empty"))}</div>`;
     return;
   }
   box.innerHTML = rituals.map((r) => `
     <div class="rit-card">
       <div class="name">◈ ${esc(r.name)}</div>
-      <div class="meta">${r.sigils} sigil${r.sigils === 1 ? "" : "s"} · inscribed ${fmtAgo(r.saved)}</div>
+      <div class="meta">${t("lib.sigils", r.sigils)} · ${t("lib.inscribed", fmtAgo(r.saved))}</div>
       <div class="actions">
-        <button data-open="${esc(r.file)}">open</button>
-        <button data-burn="${esc(r.file)}">burn</button>
+        <button data-open="${esc(r.file)}">${t("lib.open")}</button>
+        <button data-burn="${esc(r.file)}">${t("lib.burn")}</button>
       </div>
     </div>`).join("");
   box.querySelectorAll("[data-open]").forEach((btn) => btn.onclick = () => {
@@ -205,10 +499,10 @@ function renderLibrary(rituals) {
 function renderRuns(runs) {
   const box = $("run-history");
   if (!runs.length) {
-    box.innerHTML = '<div class="empty">// no invocations recorded</div>';
+    box.innerHTML = `<div class="empty">${esc(t("runs.empty"))}</div>`;
     return;
   }
-  const glyph = (s) => s === "manifested" ? ["✔", "ok"] : s === "failed" ? ["✖", "bad"] : ["▶", "live"];
+  const glyph = (s) => s === "manifested" ? ["✔", "ok"] : s === "failed" ? ["☠", "bad"] : ["▶", "live"];
   box.innerHTML = runs.map((r) => {
     const [g, cls] = glyph(r.status);
     const dur = r.finished ? fmtDur(r.finished - r.started) : "…";
@@ -217,10 +511,10 @@ function renderRuns(runs) {
       <span class="st ${cls}">${g}</span>
       <span class="rname">${esc(r.name)}</span>
       <span class="rid">${r.run_id}</span>
-      <span class="rmeta">${r.supersteps} steps · ${dur} · ${fmtAgo(r.started)}</span>
+      <span class="rmeta">${t("runs.steps", r.supersteps)} · ${dur} · ${fmtAgo(r.started)}</span>
       <span class="actions">
-        <button data-inspect="${r.run_id}">inspect</button>
-        ${r.has_trace ? `<button data-trace="${r.run_id}">trace</button>` : ""}
+        <button data-inspect="${r.run_id}">${t("runs.inspect")}</button>
+        ${r.has_trace ? `<button data-trace="${r.run_id}">${t("runs.trace")}</button>` : ""}
         <button data-rm="${r.run_id}">✕</button>
       </span>
     </div>`;
@@ -239,19 +533,19 @@ function renderRuns(runs) {
 
 function omenLine(omen) {
   switch (omen.type) {
-    case "RiteBegan": return [`rite began — invocation ${omen.invocation_id}`, "info"];
+    case "RiteBegan": return [t("log.began", omen.invocation_id), "info"];
     case "SuperstepBegan":
-      return [`── superstep ${omen.superstep}: {${(omen.frontier || []).join(", ")}}`, "SuperstepBegan"];
-    case "SigilBegan": return [`   ${omen.sigil} began`, "SigilBegan"];
+      return [t("log.superstep", omen.superstep, (omen.frontier || []).join(", ")), "SuperstepBegan"];
+    case "SigilBegan": return [t("log.sigilbegan", omen.sigil), "SigilBegan"];
     case "SigilCompleted": return [`   ${omen.sigil} → ${short(omen.delta)}`, "SigilCompleted"];
     case "SigilRetried":
-      return [`   retry #${omen.attempt} of ${omen.sigil} (${short(omen.cause, 90)})`, "SigilRetried"];
+      return [t("log.retry", omen.attempt, omen.sigil, short(omen.cause, 90)), "SigilRetried"];
     case "DeltaRejected":
-      return [`   delta of ${omen.sigil} VETOED by ${omen.ward}: ${omen.reason}`, "DeltaRejected"];
+      return [t("log.veto", omen.sigil, omen.ward, omen.reason), "DeltaRejected"];
     case "TokenEmitted": return [omen.token, "TokenEmitted"];
-    case "SealWritten": return [`   seal ${String(omen.seal_id).slice(0, 8)} written`, "info"];
-    case "RiteManifested": return ["✦ rite manifested", "RiteManifested"];
-    case "RunFailed": return [`✖ ${omen.error}: ${omen.message}`, "RunFailed"];
+    case "SealWritten": return [t("log.seal", String(omen.seal_id).slice(0, 8)), "info"];
+    case "RiteManifested": return [t("log.manifested"), "RiteManifested"];
+    case "RunFailed": return [`☠ ${omen.error}: ${omen.message}`, "RunFailed"];
     case "SuperstepCompleted": return null;
     default: return [omen.type, "info"];
   }
@@ -268,8 +562,8 @@ async function openInspector(runId) {
     const line = omenLine(omen);
     if (line) lines.push(`<div class="t-${line[1]}">${esc(line[0])}</div>`);
   }
-  if (omens.length > 1200) lines.push(`<div class="t-info">… ${omens.length - 1200} more omens</div>`);
-  $("inspector-omens").innerHTML = lines.join("") || '<div class="t-info">// no omens recorded</div>';
+  if (omens.length > 1200) lines.push(`<div class="t-info">${esc(t("insp.more", omens.length - 1200))}</div>`);
+  $("inspector-omens").innerHTML = lines.join("") || `<div class="t-info">${esc(t("insp.noomens"))}</div>`;
   $("inspector-aether").textContent = record.error
     ? `${record.error}\n\n${JSON.stringify(record.result, null, 2) || ""}`.trim()
     : JSON.stringify(record.result, null, 2) || "—";
@@ -283,6 +577,75 @@ $("inspector-close").addEventListener("click", () => $("inspector").classList.ad
 $("inspector").addEventListener("click", (e) => {
   if (e.target === $("inspector")) $("inspector").classList.add("hidden");
 });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") $("inspector").classList.add("hidden");
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    const tag = (document.activeElement || {}).tagName;
+    const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    if (!editing && !$("view-editor").classList.contains("hidden")) {
+      e.preventDefault();
+      undo();
+    }
+  }
+});
+
+/* ----------------------------------------------------- canvas view */
+
+function updateView() {
+  const box = svg.getBoundingClientRect();
+  if (!box.width) return;
+  svg.setAttribute("viewBox",
+    `${view.x} ${view.y} ${box.width / view.scale} ${box.height / view.scale}`);
+}
+window.addEventListener("resize", updateView);
+
+function svgPoint(event) {
+  const box = svg.getBoundingClientRect();
+  return {
+    x: view.x + (event.clientX - box.left) / view.scale,
+    y: view.y + (event.clientY - box.top) / view.scale,
+  };
+}
+
+function zoomAt(mx, my, factor) {
+  const wx = view.x + mx / view.scale, wy = view.y + my / view.scale;
+  view.scale = Math.min(2.5, Math.max(0.3, view.scale * factor));
+  view.x = wx - mx / view.scale;
+  view.y = wy - my / view.scale;
+  updateView();
+}
+
+svg.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  const box = svg.getBoundingClientRect();
+  zoomAt(event.clientX - box.left, event.clientY - box.top,
+    event.deltaY < 0 ? 1.12 : 1 / 1.12);
+}, { passive: false });
+
+$("zoom-in").addEventListener("click", () => {
+  const box = svg.getBoundingClientRect();
+  zoomAt(box.width / 2, box.height / 2, 1.25);
+});
+$("zoom-out").addEventListener("click", () => {
+  const box = svg.getBoundingClientRect();
+  zoomAt(box.width / 2, box.height / 2, 1 / 1.25);
+});
+$("zoom-fit").addEventListener("click", fitView);
+
+function fitView() {
+  const pts = [spec.meta.start, spec.meta.end,
+    ...spec.sigils.map((n) => ({ x: n.x + NODE_W / 2, y: n.y + NODE_H / 2 }))];
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const minX = Math.min(...xs) - 130, maxX = Math.max(...xs) + 130;
+  const minY = Math.min(...ys) - 100, maxY = Math.max(...ys) + 100;
+  const box = svg.getBoundingClientRect();
+  if (!box.width) return;
+  view.scale = Math.min(1.6, Math.max(0.3,
+    Math.min(box.width / (maxX - minX), box.height / (maxY - minY))));
+  view.x = (minX + maxX) / 2 - box.width / view.scale / 2;
+  view.y = (minY + maxY) / 2 - box.height / view.scale / 2;
+  updateView();
+}
 
 /* ------------------------------------------------------------ canvas */
 
@@ -314,17 +677,17 @@ function edgeSVG(source, target, cls, key, label) {
 }
 
 function cornerTicks() {
-  const t = 7;
-  return `<path class="corners" d="M 0 ${t} L 0 0 L ${t} 0
-    M ${NODE_W - t} 0 L ${NODE_W} 0 L ${NODE_W} ${t}
-    M ${NODE_W} ${NODE_H - t} L ${NODE_W} ${NODE_H} L ${NODE_W - t} ${NODE_H}
-    M ${t} ${NODE_H} L 0 ${NODE_H} L 0 ${NODE_H - t}"/>`;
+  const tk = 7;
+  return `<path class="corners" d="M 0 ${tk} L 0 0 L ${tk} 0
+    M ${NODE_W - tk} 0 L ${NODE_W} 0 L ${NODE_W} ${tk}
+    M ${NODE_W} ${NODE_H - tk} L ${NODE_W} ${NODE_H} L ${NODE_W - tk} ${NODE_H}
+    M ${tk} ${NODE_H} L 0 ${NODE_H} L 0 ${NODE_H - tk}"/>`;
 }
 
 function canvasNoise() {
   if (!noiseGlyphs) {
-    const chars = "▓▒░·†✦◆∴";
-    noiseGlyphs = Array.from({ length: 26 }, () => ({
+    const chars = "▓▒░·†✦◆∴☠";
+    noiseGlyphs = Array.from({ length: 28 }, () => ({
       x: Math.round(Math.random() * 1500 + 20),
       y: Math.round(Math.random() * 820 + 20),
       c: chars[Math.floor(Math.random() * chars.length)],
@@ -349,7 +712,7 @@ function render() {
   let out = `<defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
             markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#463830"/>
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#403a30"/>
     </marker></defs>`;
   out += canvasNoise();
 
@@ -401,12 +764,14 @@ function render() {
 
 /* --------------------------------------------------- pointer handling */
 
-function svgPoint(event) {
-  const box = svg.getBoundingClientRect();
-  return { x: event.clientX - box.left, y: event.clientY - box.top };
-}
-
 svg.addEventListener("mousedown", (event) => {
+  if (event.button === 1) {
+    drag = { kind: "pan", sx: event.clientX, sy: event.clientY,
+      ox: view.x, oy: view.y, moved: false, meta: false };
+    event.preventDefault();
+    return;
+  }
+  if (event.button !== 0) return;
   const port = event.target.closest("[data-port]");
   const nodeEl = event.target.closest("[data-node]");
   if (port && port.dataset.port === "out") {
@@ -421,21 +786,35 @@ svg.addEventListener("mousedown", (event) => {
     if (id === "__START__") pos = spec.meta.start;
     else if (id === "END") pos = spec.meta.end;
     else pos = nodeById(id);
+    snapshot();
     drag = { kind: "node", id, dx: point.x - pos.x, dy: point.y - pos.y, moved: false };
     if (id !== "__START__" && id !== "END") { selected = id; render(); }
     event.preventDefault();
     return;
   }
-  selected = "__META__";
-  render();
+  // empty canvas: pan on drag, meta-select on plain click
+  drag = { kind: "pan", sx: event.clientX, sy: event.clientY,
+    ox: view.x, oy: view.y, moved: false, meta: true };
+  event.preventDefault();
 });
 
 svg.addEventListener("mousemove", (event) => {
   if (!drag) return;
+  if (drag.kind === "pan") {
+    const dx = (event.clientX - drag.sx) / view.scale;
+    const dy = (event.clientY - drag.sy) / view.scale;
+    if (Math.abs(event.clientX - drag.sx) + Math.abs(event.clientY - drag.sy) > 3)
+      drag.moved = true;
+    view.x = drag.ox - dx;
+    view.y = drag.oy - dy;
+    updateView();
+    return;
+  }
   const point = svgPoint(event);
   if (drag.kind === "node") {
     drag.moved = true;
-    const x = Math.round(point.x - drag.dx), y = Math.round(point.y - drag.dy);
+    const x = Math.round((point.x - drag.dx) / GRID) * GRID;
+    const y = Math.round((point.y - drag.dy) / GRID) * GRID;
     if (drag.id === "__START__") { spec.meta.start = { x, y }; }
     else if (drag.id === "END") { spec.meta.end = { x, y }; }
     else { const n = nodeById(drag.id); n.x = x; n.y = y; }
@@ -454,7 +833,16 @@ svg.addEventListener("mouseup", (event) => {
   if (!drag) return;
   const current = drag;
   drag = null;
-  if (current.kind === "node") { persist(); render(); return; }
+  if (current.kind === "pan") {
+    if (!current.moved && current.meta) { selected = "__META__"; render(); }
+    return;
+  }
+  if (current.kind === "node") {
+    if (!current.moved) undoStack.pop(); // no movement: drop the snapshot
+    persist();
+    render();
+    return;
+  }
 
   const targetEl = document.elementFromPoint(event.clientX, event.clientY);
   const nodeEl = targetEl && targetEl.closest("[data-node]");
@@ -465,12 +853,12 @@ svg.addEventListener("mouseup", (event) => {
   if (!target || target === source) return;
 
   if (source === "__START__") {
-    if (target === "END") return status("START cannot bind directly to END.", "err");
+    if (target === "END") return status(t("st.startend"), "err");
     if (!spec.entry.includes(target)) mutate(() => spec.entry.push(target));
     return;
   }
   if (routerOf(source))
-    return status(`'${source}' routes conditionally — edit its rules in the panel instead.`, "err");
+    return status(t("st.routed", source), "err");
   if (spec.edges.some((e) => e.source === source && e.target === target)) return;
   mutate(() => spec.edges.push({ source, target }));
 });
@@ -481,7 +869,7 @@ svg.addEventListener("dblclick", (event) => {
   const [kind, a] = hit.dataset.ekey.split("|");
   if (kind === "entry") mutate(() => { spec.entry = spec.entry.filter((x) => x !== a); });
   else if (kind === "edge") mutate(() => spec.edges.splice(Number(a), 1));
-  else if (kind === "router") { selected = a; render(); status("Router edges are edited in the panel →", ""); }
+  else if (kind === "router") { selected = a; render(); status(t("st.routeredges"), ""); }
 });
 
 svg.addEventListener("keydown", (event) => {
@@ -532,17 +920,15 @@ function renderMetaProps(panel) {
       <button data-wdel="${i}">×</button>
     </div>`).join("");
   panel.innerHTML = `
-    <h2>RITUAL</h2><span class="type-tag">canvas settings</span>
-    ${propInput("Recursion limit", "p-limit", spec.recursion_limit)}
-    <label>Conduits <span style="text-transform:none">(state channels & reducers)</span></label>
-    ${rows || '<div class="note">No conduits declared: every key defaults to overwrite. Declare one to append, add or merge instead.</div>'}
-    <button class="add-row" id="p-conduit-add">+ conduit</button>
-    <div class="note">Sigils write partial deltas; each conduit's reducer decides how
-      a delta merges into the Aether. <b>append</b> accumulates lists,
-      <b>add</b> sums (loop counters!), <b>merge_dict</b> merges dicts.</div>
-    <div class="subhead">░ WARDS — REDACTION</div>
-    ${wardRows || '<div class="note">No redaction patterns. Every delta that matches a pattern is masked to [REDACTED] before it touches the Aether, the Seals or the logs.</div>'}
-    <button class="add-row" id="p-ward-add">+ pattern</button>`;
+    <h2>${t("props.ritual")}</h2><span class="type-tag">${t("props.canvas")}</span>
+    ${propInput(t("props.limit"), "p-limit", spec.recursion_limit)}
+    <label>${t("props.conduits")} <span style="text-transform:none">${t("props.conduits.hint")}</span></label>
+    ${rows || `<div class="note">${t("props.noconduits")}</div>`}
+    <button class="add-row" id="p-conduit-add">${t("props.addconduit")}</button>
+    <div class="note">${t("props.conduitnote")}</div>
+    <div class="subhead">${t("props.wards")}</div>
+    ${wardRows || `<div class="note">${t("props.nowards")}</div>`}
+    <button class="add-row" id="p-ward-add">${t("props.addpattern")}</button>`;
   $("p-limit").onchange = (e) => mutate(() => {
     spec.recursion_limit = Math.max(1, parseInt(e.target.value, 10) || 25);
   });
@@ -581,44 +967,44 @@ function renderMetaProps(panel) {
 
 function renderNodeProps(panel, node) {
   const config = node.config;
-  let body = `<h2>${esc(node.id)}</h2><span class="type-tag">${node.type} sigil</span>
-    ${propInput("Name", "p-id", node.id)}`;
+  let body = `<h2>${esc(node.id)}</h2><span class="type-tag">${t("props.sigil", node.type)}</span>
+    ${propInput(t("props.name"), "p-id", node.id)}`;
 
   if (node.type === "oracle") {
-    body += propInput("System role (optional)", "p-role", config.role, "textarea");
-    body += propInput("Prompt — use {aether_keys}", "p-prompt", config.prompt, "textarea");
-    body += propInput("Write response to key", "p-out", config.output_key);
+    body += propInput(t("props.role"), "p-role", config.role, "textarea");
+    body += propInput(t("props.prompt"), "p-prompt", config.prompt, "textarea");
+    body += propInput(t("props.outresp"), "p-out", config.output_key);
   } else if (node.type === "transform") {
     const mode = "template" in config ? "template" : "value";
-    body += `<label>Mode</label><select id="p-mode">
-      <option value="template" ${mode === "template" ? "selected" : ""}>template (render text)</option>
-      <option value="value" ${mode === "value" ? "selected" : ""}>literal value (JSON)</option></select>`;
+    body += `<label>${t("props.mode")}</label><select id="p-mode">
+      <option value="template" ${mode === "template" ? "selected" : ""}>${t("props.modetpl")}</option>
+      <option value="value" ${mode === "value" ? "selected" : ""}>${t("props.modeval")}</option></select>`;
     body += mode === "template"
-      ? propInput("Template — use {aether_keys}", "p-template", config.template, "textarea")
-      : propInput("Value (JSON)", "p-value", JSON.stringify(config.value ?? 1));
-    body += propInput("Write to key", "p-out", config.output_key);
+      ? propInput(t("props.template"), "p-template", config.template, "textarea")
+      : propInput(t("props.value"), "p-value", JSON.stringify(config.value ?? 1));
+    body += propInput(t("props.outkey"), "p-out", config.output_key);
   } else if (node.type === "spell") {
-    body += `<label>Spell</label><select id="p-spell">
+    body += `<label>${t("props.spell")}</label><select id="p-spell">
       ${grimoire.map((s) => `<option ${s.name === config.spell ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
       ${grimoire.some((s) => s.name === config.spell) || !config.spell ? "" : `<option selected>${esc(config.spell)}</option>`}
     </select>`;
     const args = Object.entries(config.arguments || {});
-    body += `<label>Arguments — values are templates</label>`;
+    body += `<label>${t("props.args")}</label>`;
     body += args.map(([key, value], i) => `
       <div class="row">
-        <input type="text" value="${esc(key)}" data-akey="${i}" spellcheck="false" title="argument">
-        <input type="text" value="${esc(value)}" data-aval="${i}" spellcheck="false" title="template">
+        <input type="text" value="${esc(key)}" data-akey="${i}" spellcheck="false">
+        <input type="text" value="${esc(value)}" data-aval="${i}" spellcheck="false">
         <button data-adel="${i}">×</button>
       </div>`).join("");
-    body += `<button class="add-row" id="p-arg-add">+ argument</button>`;
-    body += propInput("Write result to key", "p-out", config.output_key);
+    body += `<button class="add-row" id="p-arg-add">${t("props.addarg")}</button>`;
+    body += propInput(t("props.outresult"), "p-out", config.output_key);
   }
 
   const router = routerOf(node.id);
-  body += `<label>Routing</label>
+  body += `<label>${t("props.routing")}</label>
     <div class="row"><select id="p-routing">
-      <option value="static" ${router ? "" : "selected"}>static edges (drag on canvas)</option>
-      <option value="router" ${router ? "selected" : ""}>conditional router</option>
+      <option value="static" ${router ? "" : "selected"}>${t("props.static")}</option>
+      <option value="router" ${router ? "selected" : ""}>${t("props.router")}</option>
     </select></div>`;
   if (router) {
     body += router.rules.map((rule, i) => `
@@ -634,38 +1020,44 @@ function renderNodeProps(panel, node) {
         <select data-rtarget="${i}">${targetOptions(rule.target, node.id)}</select>
         <button data-rdel="${i}">×</button>
       </div>`).join("");
-    body += `<button class="add-row" id="p-rule-add">+ rule</button>
-      <label>Default target</label>
+    body += `<button class="add-row" id="p-rule-add">${t("props.addrule")}</button>
+      <label>${t("props.default")}</label>
       <select id="p-rdefault">${targetOptions(router.default, node.id)}</select>
-      <div class="note">Rules check the Aether after each superstep, first match
-        wins. Targeting this sigil from itself (via another sigil) closes a loop.</div>`;
+      <div class="note">${t("props.rulenote")}</div>`;
   }
 
   const policy = node.policy || {};
-  body += `<div class="subhead">░ JOIN & RESILIENCE</div>
-    <label>Fan-in join</label>
+  body += `<div class="subhead">${t("props.joinhead")}</div>
+    <label>${t("props.join")}</label>
     <select id="p-join">
-      <option value="any" ${node.join !== "all" ? "selected" : ""}>any — run on first activation</option>
-      <option value="all" ${node.join === "all" ? "selected" : ""}>all — wait for every static predecessor</option>
+      <option value="any" ${node.join !== "all" ? "selected" : ""}>${t("props.joinany")}</option>
+      <option value="all" ${node.join === "all" ? "selected" : ""}>${t("props.joinall")}</option>
     </select>
-    <div class="note">join=all turns this sigil into a barrier: it runs once,
-      after ALL incoming static edges have fired (uneven branches welcome).</div>
+    <div class="note">${t("props.joinnote")}</div>
     <div class="row">
-      <input type="text" id="p-timeout" value="${esc(policy.timeout ?? "")}" placeholder="timeout s" title="Timeout per attempt, seconds">
-      <input type="text" id="p-retries" value="${esc(policy.retries ?? "")}" placeholder="retries" title="Retries with exponential backoff">
+      <input type="text" id="p-timeout" value="${esc(policy.timeout ?? "")}" placeholder="${t("props.timeout")}">
+      <input type="text" id="p-retries" value="${esc(policy.retries ?? "")}" placeholder="${t("props.retries")}">
     </div>
-    <label>On definitive failure, run</label>
+    <label>${t("props.onerror")}</label>
     <select id="p-onerror">
-      <option value="">— fail the invocation —</option>
+      <option value="">${t("props.fail")}</option>
       ${spec.sigils.filter((s) => s.id !== node.id).map((s) =>
         `<option ${policy.on_error === s.id ? "selected" : ""}>${esc(s.id)}</option>`).join("")}
     </select>`;
 
-  body += `<button class="danger" id="p-delete">Remove sigil</button>`;
+  body += `<button class="add-row" id="p-duplicate">${t("props.duplicate")}</button>`;
+  body += `<button class="danger" id="p-delete">${t("props.remove")}</button>`;
   panel.innerHTML = body;
 
   $("p-id").onchange = (e) => renameNode(node.id, e.target.value.trim());
   $("p-delete").onclick = () => deleteNode(node.id);
+  $("p-duplicate").onclick = () => mutate(() => {
+    const copy = JSON.parse(JSON.stringify(node));
+    copy.id = uniqueId(node.id);
+    copy.x += 30; copy.y += 30;
+    spec.sigils.push(copy);
+    selected = copy.id;
+  });
   const bind = (id, fn) => { const el = $(id); if (el) el.onchange = (e) => mutate(() => fn(e.target.value)); };
   bind("p-role", (v) => (config.role = v));
   bind("p-prompt", (v) => (config.prompt = v));
@@ -738,7 +1130,7 @@ function renderNodeProps(panel, node) {
 function renameNode(oldId, newId) {
   if (!newId || newId === oldId) return render();
   if (newId === "END" || newId === "__START__" || nodeById(newId))
-    return status(`'${newId}' is taken.`, "err");
+    return status(t("st.taken", newId), "err");
   mutate(() => {
     nodeById(oldId).id = newId;
     spec.entry = spec.entry.map((x) => (x === oldId ? newId : x));
@@ -784,11 +1176,15 @@ function addNode(type, extra = {}) {
     transform: { template: "", output_key: "note" },
     spell: { spell: extra.spell || (grimoire[0] && grimoire[0].name) || "", arguments: {}, output_key: "result" },
   };
+  const box = svg.getBoundingClientRect();
+  const cxv = view.x + (box.width || 900) / view.scale / 2;
+  const cyv = view.y + (box.height || 500) / view.scale / 2;
+  const drift = (spec.sigils.length % 4) * 26;
   mutate(() => {
     spec.sigils.push({
       id, type,
-      x: 220 + (spec.sigils.length % 4) * 40,
-      y: 90 + (spec.sigils.length % 5) * 60,
+      x: Math.round((cxv - NODE_W / 2 + drift) / GRID) * GRID,
+      y: Math.round((cyv - NODE_H / 2 + drift) / GRID) * GRID,
       config: { ...defaults[type], ...(extra.config || {}) },
     });
     selected = id;
@@ -804,7 +1200,7 @@ async function loadGrimoire() {
     grimoire = data.spells || [];
     const list = $("spell-list");
     if (!grimoire.length) {
-      list.innerHTML = '<em style="color:var(--faint)">no grimoire found</em>';
+      list.innerHTML = `<em style="color:var(--faint)">${esc(t("pal.nogrimoire"))}</em>`;
       return;
     }
     list.innerHTML = grimoire.map((s) =>
@@ -818,7 +1214,7 @@ async function loadGrimoire() {
         addNode("spell", { id: schema.name, spell: schema.name, config: { spell: schema.name, arguments: args } });
       }));
   } catch {
-    $("spell-list").innerHTML = '<em style="color:var(--faint)">backend offline</em>';
+    $("spell-list").innerHTML = `<em style="color:var(--faint)">${esc(t("pal.offline"))}</em>`;
   }
 }
 
@@ -831,6 +1227,22 @@ function status(message, kind) {
   el.className = `show ${kind || ""}`;
   clearTimeout(statusTimer);
   statusTimer = setTimeout(() => (el.className = ""), 6000);
+}
+
+/* ----------------------------------------------------------- spinner */
+
+const SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+function startSpinner() {
+  stopSpinner();
+  let i = 0;
+  spinTimer = setInterval(() => {
+    $("sl-spin").textContent = SPIN[i++ % SPIN.length];
+  }, 90);
+}
+function stopSpinner() {
+  clearInterval(spinTimer);
+  spinTimer = null;
+  $("sl-spin").textContent = "";
 }
 
 /* ----------------------------------------------------------- run bar */
@@ -863,6 +1275,20 @@ function markNode(id, cls) {
 function clearRunMarks() {
   svg.querySelectorAll(".running,.done,.failed").forEach((el) =>
     el.classList.remove("running", "done", "failed"));
+  svg.querySelectorAll(".edge.active").forEach((el) => el.classList.remove("active"));
+}
+
+function markActiveEdges(frontier) {
+  svg.querySelectorAll(".edge.active").forEach((el) => el.classList.remove("active"));
+  const active = new Set(frontier || []);
+  for (let i = 0; i < spec.edges.length; i++)
+    if (active.has(spec.edges[i].target))
+      svg.querySelectorAll(`[data-ekey="edge|${i}"]`).forEach((el) =>
+        el.classList.contains("edge") && el.classList.add("active"));
+  for (const entry of spec.entry)
+    if (active.has(entry))
+      svg.querySelectorAll(`[data-ekey="entry|${entry}"]`).forEach((el) =>
+        el.classList.contains("edge") && el.classList.add("active"));
 }
 
 function short(value, max = 160) {
@@ -876,7 +1302,7 @@ async function runRitual() {
   try {
     input = JSON.parse($("run-input").value || "{}");
   } catch (error) {
-    return status(`Initial Aether is not valid JSON: ${error.message}`, "err");
+    return status(t("st.badjson", error.message), "err");
   }
   $("log").innerHTML = "";
   $("aether-view").textContent = "—";
@@ -890,8 +1316,9 @@ async function runRitual() {
     body: JSON.stringify({ spec, input, oracle: oracleConfig() }),
   });
   const { run_id } = await response.json();
-  log(`invocation started (run ${run_id})`, "info");
-  $("sl-right").textContent = `▶ invoking ${run_id}…`;
+  log(t("log.started", run_id), "info");
+  $("sl-right").textContent = t("sl.invoking", run_id);
+  startSpinner();
 
   let tokenLine = null;
   eventSource = new EventSource(`/api/stream/${run_id}`);
@@ -900,17 +1327,18 @@ async function runRitual() {
     tokenLine = omen.type === "TokenEmitted" ? tokenLine : null;
     switch (omen.type) {
       case "RiteBegan":
-        log(`rite began — invocation ${omen.invocation_id}`, "info");
+        log(t("log.began", omen.invocation_id), "info");
         break;
       case "SuperstepBegan":
         $("superstep-badge").textContent = `superstep ${omen.superstep}`;
-        log(`── superstep ${omen.superstep}: {${(omen.frontier || []).join(", ")}}`, "SuperstepBegan");
+        log(t("log.superstep", omen.superstep, (omen.frontier || []).join(", ")), "SuperstepBegan");
         svg.querySelectorAll(".running").forEach((el) => el.classList.remove("running"));
         (omen.frontier || []).forEach((id) => markNode(id, "running"));
+        markActiveEdges(omen.frontier);
         break;
       case "SigilBegan":
         markNode(omen.sigil, "running");
-        log(`   ${omen.sigil} began`, "SigilBegan");
+        log(t("log.sigilbegan", omen.sigil), "SigilBegan");
         break;
       case "SigilCompleted": {
         const el = document.getElementById(`node-${omen.sigil}`);
@@ -919,10 +1347,10 @@ async function runRitual() {
         break;
       }
       case "SigilRetried":
-        log(`   retry #${omen.attempt} of ${omen.sigil} (${short(omen.cause, 90)})`, "SigilRetried");
+        log(t("log.retry", omen.attempt, omen.sigil, short(omen.cause, 90)), "SigilRetried");
         break;
       case "DeltaRejected":
-        log(`   delta of ${omen.sigil} VETOED by ${omen.ward}: ${omen.reason}`, "DeltaRejected");
+        log(t("log.veto", omen.sigil, omen.ward, omen.reason), "DeltaRejected");
         break;
       case "TokenEmitted":
         if (!tokenLine) {
@@ -940,28 +1368,37 @@ async function runRitual() {
         break;
       case "RiteManifested":
         $("aether-view").textContent = JSON.stringify(omen.aether, null, 2);
-        log("✦ rite manifested", "RiteManifested");
-        $("sl-right").textContent = "✦ rite manifested · ⚑ local-only";
+        log(t("log.manifested"), "RiteManifested");
+        $("sl-right").textContent = t("sl.done");
+        stopSpinner();
         clearRunMarksKeepDone();
         break;
       case "RunFailed":
-        log(`✖ ${omen.error}: ${omen.message}`, "RunFailed");
+        log(`☠ ${omen.error}: ${omen.message}`, "RunFailed");
         svg.querySelectorAll(".running").forEach((el) => {
           el.classList.remove("running"); el.classList.add("failed");
         });
-        $("sl-right").textContent = "✖ invocation failed · ⚑ local-only";
+        $("sl-right").textContent = t("sl.failed");
+        stopSpinner();
         status(`${omen.error}: ${short(omen.message, 220)}`, "err");
         break;
       default:
         log(`${omen.type}`, "info");
     }
   };
-  eventSource.addEventListener("done", () => { eventSource.close(); eventSource = null; });
-  eventSource.onerror = () => { if (eventSource) { eventSource.close(); eventSource = null; } };
+  eventSource.addEventListener("done", () => {
+    stopSpinner();
+    if (eventSource) { eventSource.close(); eventSource = null; }
+  });
+  eventSource.onerror = () => {
+    stopSpinner();
+    if (eventSource) { eventSource.close(); eventSource = null; }
+  };
 }
 
 function clearRunMarksKeepDone() {
   svg.querySelectorAll(".running").forEach((el) => el.classList.remove("running"));
+  svg.querySelectorAll(".edge.active").forEach((el) => el.classList.remove("active"));
 }
 
 async function validateRitual() {
@@ -971,7 +1408,7 @@ async function validateRitual() {
     body: JSON.stringify({ spec }),
   });
   const result = await response.json();
-  if (result.ok) status("The Ritual compiles: the graph is sound.", "ok");
+  if (result.ok) status(t("st.valid"), "ok");
   else status(result.errors.join(" · "), "err");
 }
 
@@ -982,8 +1419,8 @@ async function inscribeRitual() {
     body: JSON.stringify({ spec }),
   });
   const result = await response.json();
-  if (result.ok) status(`Inscribed into the library as ${result.file}.`, "ok");
-  else status("Could not inscribe the ritual.", "err");
+  if (result.ok) status(t("st.inscribed", result.file), "ok");
+  else status(t("st.inscribefail"), "err");
 }
 
 /* ----------------------------------------------------- top bar wiring */
@@ -993,7 +1430,13 @@ $("ritual-name").addEventListener("change", (e) =>
 $("btn-run").addEventListener("click", runRitual);
 $("btn-validate").addEventListener("click", validateRitual);
 $("btn-inscribe").addEventListener("click", inscribeRitual);
-$("btn-new").addEventListener("click", () => { spec = freshSpec(); selected = null; persist(); render(); });
+$("btn-new").addEventListener("click", () => {
+  snapshot();
+  spec = freshSpec();
+  selected = null;
+  persist();
+  render();
+});
 
 $("btn-save").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(spec, null, 2)], { type: "application/json" });
@@ -1013,13 +1456,14 @@ $("btn-load").addEventListener("click", () => {
     try {
       loadSpec(JSON.parse(await picker.files[0].text()));
     } catch (error) {
-      status(`Could not load spec: ${error.message}`, "err");
+      status(t("st.loadfail", error.message), "err");
     }
   };
   picker.click();
 });
 
 function loadSpec(loaded, demo) {
+  snapshot();
   spec = { ...freshSpec(), ...loaded };
   spec.meta = { ...freshSpec().meta, ...(loaded.meta || {}) };
   selected = null;
@@ -1033,6 +1477,7 @@ function loadSpec(loaded, demo) {
   }
   persist();
   render();
+  requestAnimationFrame(fitView);
 }
 
 async function loadExamples() {
@@ -1061,6 +1506,8 @@ async function loadExamples() {
 (function boot() {
   const saved = localStorage.getItem("sanctum-studio-spec");
   spec = saved ? { ...freshSpec(), ...JSON.parse(saved) } : freshSpec();
+  applyLang();
+  bootSequence();
   render();
   loadGrimoire();
   loadExamples();
