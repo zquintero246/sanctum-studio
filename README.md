@@ -137,3 +137,5 @@ The full plan for absorbing what makes n8n and LangGraph powerful --
 Circle/subgraphs, dynamic map-reduce fan-out, webhook/cron triggers,
 error rituals, template gallery -- lives in [ROADMAP.md](./ROADMAP.md).
 The spec format is the stable seam all of it grows through.
+
+Licensed [MIT](LICENSE).
