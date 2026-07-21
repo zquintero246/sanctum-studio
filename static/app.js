@@ -6,6 +6,14 @@
 
 const STR = {
   en: {
+    "nav.overview": "OVERVIEW", "nav.rituals": "RITES",
+    "nav.invocations": "INVOCATIONS", "nav.triggers": "TRIGGERS",
+    "nav.oracles": "ORACLES", "nav.workshop": "WORKSHOP",
+    "nav.editor": "RITE EDITOR",
+    "ov.recent": "RECENT INVOCATIONS", "ov.all": "see all →",
+    "rit.note": "the library — every inscribed spec, ready to open, run or hook",
+    "inv.note": "the chronicle — inspect, trace, resume or travel through any run",
+    "trg.add": "SCHEDULE A RITE",
     "tab.dashboard": "DASHBOARD", "tab.editor": "RITE EDITOR",
     "top.examples": "EXAMPLES…", "top.new": "NEW", "top.open": "OPEN",
     "top.export": "EXPORT", "top.inscribe": "INSCRIBE",
@@ -40,7 +48,7 @@ const STR = {
     "run.openai": "openai-compatible — llama-server, ollama /v1…",
     "run.scriptph": "one response per line, consumed in order by every oracle sigil",
     "live": "(live)",
-    "sl.dashboard": "SANCTVM STUDIO v0.2 — the chamber is open",
+    "sl.dashboard": "SANCTVM STUDIO — the chamber is open",
     "sl.editor": (name) => `RITE EDITOR — ${name}`,
     "sl.right": "⚑ local-only · no telemetry",
     "sl.invoking": (id) => `▶ invoking ${id}…`,
@@ -149,6 +157,14 @@ const STR = {
     "ago.h": (n) => `${n}h ago`, "ago.d": (n) => `${n}d ago`,
   },
   es: {
+    "nav.overview": "TABLERO", "nav.rituals": "RITOS",
+    "nav.invocations": "INVOCACIONES", "nav.triggers": "TRIGGERS",
+    "nav.oracles": "ORÁCULOS", "nav.workshop": "TALLER",
+    "nav.editor": "EDITOR DEL RITO",
+    "ov.recent": "INVOCACIONES RECIENTES", "ov.all": "ver todas →",
+    "rit.note": "la biblioteca — cada spec inscrito, listo para abrir, correr o invocar por webhook",
+    "inv.note": "la crónica — inspecciona, traza, reanuda o viaja por cualquier run",
+    "trg.add": "PROGRAMAR UN RITO",
     "tab.dashboard": "TABLERO", "tab.editor": "EDITOR DEL RITO",
     "top.examples": "EJEMPLOS…", "top.new": "NUEVO", "top.open": "ABRIR",
     "top.export": "EXPORTAR", "top.inscribe": "INSCRIBIR",
@@ -183,7 +199,7 @@ const STR = {
     "run.openai": "openai-compatible — llama-server, ollama /v1…",
     "run.scriptph": "una respuesta por línea, consumidas en orden por cada sigil oracle",
     "live": "(en vivo)",
-    "sl.dashboard": "SANCTVM STUDIO v0.2 — la cámara está abierta",
+    "sl.dashboard": "SANCTVM STUDIO — la cámara está abierta",
     "sl.editor": (name) => `EDITOR DEL RITO — ${name}`,
     "sl.right": "⚑ solo local · sin telemetría",
     "sl.invoking": (id) => `▶ invocando ${id}…`,
@@ -457,26 +473,35 @@ function bootSequence() {
 
 /* ------------------------------------------------------------ views */
 
+const VIEWS = ["overview", "rituals", "invocations", "triggers", "oracles", "workshop", "editor"];
+
 function showView(which) {
-  const views = { dashboard: "view-dashboard", editor: "view-editor", oracles: "view-oracles" };
-  for (const [key, id] of Object.entries(views)) {
-    $(id).classList.toggle("hidden", key !== which);
-    $(`tab-${key}`).classList.toggle("active", key === which);
-  }
-  $("editor-controls").classList.toggle("hidden", which !== "editor");
+  if (which === "dashboard") which = "overview"; // legacy alias
+  if (!VIEWS.includes(which)) which = "overview";
+  for (const key of VIEWS) $(`view-${key}`).classList.toggle("hidden", key !== which);
+  document.querySelectorAll("#sidenav [data-nav]").forEach((btn) =>
+    btn.classList.toggle("active", btn.dataset.nav === which));
   localStorage.setItem("studio-view", which);
   $("sl-left").textContent =
     which === "editor" ? t("sl.editor", spec.name) : t("sl.dashboard");
-  if (which === "dashboard") { loadDashboard(); startSigil(); } else stopSigil();
+  if (which === "overview") { loadOverview(); startSigil(); } else stopSigil();
+  if (which === "rituals") loadRituals();
+  if (which === "invocations") loadInvocations();
+  if (which === "triggers") loadTriggersView();
+  if (which === "oracles") loadOracles();
+  if (which === "workshop") loadWorkshop();
   if (which === "editor") { render(); requestAnimationFrame(updateView); }
-  if (which === "oracles") { loadOracles(); loadWorkshop(); }
 }
 
-$("tab-dashboard").addEventListener("click", () => showView("dashboard"));
-$("tab-editor").addEventListener("click", () => showView("editor"));
-$("tab-oracles").addEventListener("click", () => showView("oracles"));
+function refreshCurrentView() {
+  showView(localStorage.getItem("studio-view") || "overview");
+}
+const loadDashboard = refreshCurrentView; // legacy call sites
+
+document.querySelectorAll("[data-nav]").forEach((btn) =>
+  btn.addEventListener("click", () => showView(btn.dataset.nav)));
 $("btn-open-editor").addEventListener("click", () => showView("editor"));
-$("btn-refresh").addEventListener("click", () => loadDashboard());
+$("btn-refresh").addEventListener("click", () => refreshCurrentView());
 $("btn-lang").addEventListener("click", () => {
   lang = lang === "es" ? "en" : "es";
   localStorage.setItem("studio-lang", lang);
@@ -536,12 +561,11 @@ function stopSigil() {
 
 /* -------------------------------------------------------- dashboard */
 
-async function loadDashboard() {
-  let stats, rituals, runs;
+async function loadOverview() {
+  let stats, runs;
   try {
-    [stats, rituals, runs] = await Promise.all([
+    [stats, runs] = await Promise.all([
       fetch("/api/stats").then((r) => r.json()),
-      fetch("/api/rituals").then((r) => r.json()),
       fetch("/api/runs").then((r) => r.json()),
     ]);
   } catch {
@@ -557,9 +581,25 @@ async function loadDashboard() {
   $("grimoire-line").textContent = stats.grimoire
     ? t("grimoire.line", stats.grimoire, stats.spells)
     : t("grimoire.none");
-  renderLibrary(rituals);
-  renderRuns(runs);
-  loadTriggers(rituals);
+  renderRuns(runs.slice(0, 8), $("recent-runs"));
+}
+
+async function loadRituals() {
+  try {
+    renderLibrary(await (await fetch("/api/rituals")).json());
+  } catch { /* backend offline */ }
+}
+
+async function loadInvocations() {
+  try {
+    renderRuns(await (await fetch("/api/runs")).json(), $("run-history"));
+  } catch { /* backend offline */ }
+}
+
+async function loadTriggersView() {
+  try {
+    loadTriggers(await (await fetch("/api/rituals")).json());
+  } catch { /* backend offline */ }
 }
 
 async function loadTriggers(rituals) {
@@ -615,9 +655,12 @@ function renderLibrary(rituals) {
     return;
   }
   box.innerHTML = rituals.map((r) => `
-    <div class="rit-card">
-      <div class="name">◈ ${esc(r.name)}</div>
-      <div class="meta">${t("lib.sigils", r.sigils)} · ${t("lib.inscribed", fmtAgo(r.saved))}</div>
+    <div class="rit-row">
+      <span class="rglyph">◈</span>
+      <div class="rmain">
+        <span class="name">${esc(r.name)}</span>
+        <span class="meta">${t("lib.sigils", r.sigils)} · ${t("lib.inscribed", fmtAgo(r.saved))} · POST /hook/${esc(r.file)}</span>
+      </div>
       <div class="actions">
         <button data-open="${esc(r.file)}">${t("lib.open")}</button>
         <button data-burn="${esc(r.file)}">${t("lib.burn")}</button>
@@ -633,8 +676,8 @@ function renderLibrary(rituals) {
   });
 }
 
-function renderRuns(runs) {
-  const box = $("run-history");
+function renderRuns(runs, box) {
+  box = box || $("run-history");
   if (!runs.length) {
     box.innerHTML = `<div class="empty">${esc(t("runs.empty"))}</div>`;
     return;
@@ -2252,11 +2295,11 @@ let bootView = "dashboard";
   // stripped so a reload doesn't drag you back to the editor forever.
   const params = new URLSearchParams(location.search);
   bootExample = params.get("example");
-  const views = ["dashboard", "editor", "oracles"];
-  const wantedView = params.get("view");
-  const savedView = localStorage.getItem("studio-view");
-  bootView = views.includes(wantedView) ? wantedView
-    : views.includes(savedView) ? savedView : "dashboard";
+  const aliases = { dashboard: "overview" };
+  const wantedView = aliases[params.get("view")] || params.get("view");
+  const savedView = aliases[localStorage.getItem("studio-view")] || localStorage.getItem("studio-view");
+  bootView = VIEWS.includes(wantedView) ? wantedView
+    : VIEWS.includes(savedView) ? savedView : "overview";
   if (bootExample || wantedView) history.replaceState(null, "", location.pathname);
 
   const saved = localStorage.getItem("sanctum-studio-spec");

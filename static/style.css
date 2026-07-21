@@ -109,7 +109,6 @@ select option{background:var(--bg2)}
 #btn-lang{padding:6px 8px}
 
 /* ---- dashboard ---- */
-#view-dashboard{flex:1;overflow-y:auto;padding:26px 30px;min-height:0}
 #hero{display:flex;gap:34px;align-items:center;margin-bottom:26px;
   border:1px solid var(--line);background:
     linear-gradient(180deg,rgba(16,13,11,.6),rgba(6,5,4,.2));
@@ -145,14 +144,16 @@ select option{background:var(--bg2)}
 .board-body{padding:10px 12px;max-height:52vh;overflow-y:auto}
 .empty{color:var(--faint);font-size:11.5px;padding:12px 4px;white-space:pre-wrap}
 
-#trigger-form{padding:10px 12px;border-top:1px dashed var(--line)}
+#trigger-form{padding:0}
 #trigger-form select,#trigger-form input{width:100%;font-size:11.5px}
 #trigger-form .row{display:flex;gap:6px;margin-top:6px;align-items:center}
 #trigger-form .row input{flex:1;min-width:0}
 .trg-min{color:var(--faint);font-size:10.5px}
 #trigger-form .note{color:var(--faint);font-size:10px;margin-top:8px;line-height:1.5}
-.trg-row{display:flex;align-items:center;gap:8px;padding:6px 4px;
-  border-bottom:1px dashed var(--line);font-size:11.5px}
+.trg-row{display:flex;align-items:center;gap:10px;padding:9px 12px;
+  border:1px solid var(--line);border-bottom:none;background:var(--panel);
+  font-size:11.5px}
+.trg-row:last-child{border-bottom:1px solid var(--line)}
 .trg-row .tname{color:var(--ink);overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;flex:1}
 .trg-row .tmeta{color:var(--faint);font-size:10px;white-space:nowrap}
@@ -160,16 +161,22 @@ select option{background:var(--bg2)}
 .trg-row .on{color:var(--phos)}
 .trg-row .off{color:var(--faint)}
 
-.rit-card{border:1px solid var(--line);padding:9px 12px;margin-bottom:8px;
-  background:var(--bg2);transition:border-color .12s}
-.rit-card:hover{border-color:var(--rot-dim)}
-.rit-card .name{color:var(--ink);letter-spacing:.06em}
-.rit-card .meta{color:var(--faint);font-size:10.5px;margin:3px 0 7px}
-.rit-card .actions{display:flex;gap:6px}
-.rit-card button{padding:2px 7px;font-size:10.5px}
+.rit-row{display:flex;align-items:center;gap:14px;padding:11px 14px;
+  border:1px solid var(--line);border-bottom:none;background:var(--panel);
+  transition:background .12s}
+.rit-row:last-child{border-bottom:1px solid var(--line)}
+.rit-row:hover{background:rgba(203,196,178,.03)}
+.rit-row .rglyph{color:var(--blood)}
+.rit-row .rmain{min-width:0;flex:1}
+.rit-row .name{display:block;color:var(--ink);letter-spacing:.06em}
+.rit-row .meta{color:var(--faint);font-size:10.5px}
+.rit-row .actions{display:flex;gap:6px}
+.rit-row button{padding:2px 8px;font-size:10.5px}
 
-.run-row{display:flex;align-items:center;gap:12px;padding:7px 8px;
-  border-bottom:1px dashed var(--line);font-size:12px}
+.run-row{display:flex;align-items:center;gap:12px;padding:9px 12px;
+  border:1px solid var(--line);border-bottom:none;background:var(--panel);
+  font-size:12px}
+.run-row:last-child{border-bottom:1px solid var(--line)}
 .run-row:hover{background:rgba(143,174,112,.03)}
 .run-row .st{width:14px;text-align:center}
 .run-row .st.ok{color:var(--phos)} .run-row .st.bad{color:var(--blood)}
@@ -182,9 +189,6 @@ select option{background:var(--bg2)}
 .run-row button{padding:2px 7px;font-size:10.5px}
 
 /* ---- oracles view ---- */
-#view-oracles{flex:1;overflow-y:auto;padding:26px 30px;min-height:0}
-#oracles-wrap{display:flex;gap:22px;align-items:flex-start}
-#orc-form-board{width:380px}
 #orc-form label{display:block;color:var(--dim);font-size:10.5px;margin:12px 0 4px;
   letter-spacing:.16em;text-transform:uppercase}
 #orc-form input,#orc-form select{width:100%}
@@ -213,7 +217,6 @@ select option{background:var(--bg2)}
 .prov-card .verdict.err{color:#ff8a76}
 
 /* ---- workshop ---- */
-#workshop-wrap{margin-top:22px}
 .wk-hint{color:var(--faint);font-size:10px;letter-spacing:.06em;
   text-transform:none;margin-left:10px}
 .wk-dir{margin-left:12px;width:340px;font-size:10.5px;padding:2px 8px;
@@ -298,7 +301,6 @@ select option{background:var(--bg2)}
   padding:9px 11px;font-size:11.5px;line-height:1.6;white-space:pre-wrap}
 
 /* ---- editor layout ---- */
-#view-editor{flex:1;display:flex;flex-direction:column;min-height:0}
 #editor-main{flex:1;display:flex;min-height:0}
 #palette{width:216px;background:var(--panel);border-right:1px solid var(--line);
   padding:14px 12px;overflow-y:auto;flex-shrink:0}
@@ -465,3 +467,66 @@ select option{background:var(--bg2)}
   0%,100%{opacity:.85} 46%{opacity:.85} 48%{opacity:.3} 50%{opacity:.85}
   81%{opacity:.85} 83%{opacity:.45} 85%{opacity:.85}}
 #sl-spin{color:var(--amber);width:12px}
+
+
+/* ═══════════ SHELL: sidebar + views (n8n-style layout) ═══════════ */
+#shell{flex:1;display:flex;min-height:0}
+#sidebar{width:186px;background:linear-gradient(180deg,#0b0908,#070605);
+  border-right:1px solid var(--line2);display:flex;flex-direction:column;
+  padding:16px 10px 10px;flex-shrink:0}
+#sidebar .brand{font-size:1.05rem;letter-spacing:.2em;color:var(--ink);
+  text-shadow:0 0 12px rgba(212,59,42,.25);padding-left:8px}
+.side-sub{color:var(--faint);font-size:10px;letter-spacing:.3em;
+  padding-left:9px;margin:2px 0 18px}
+#sidenav{display:flex;flex-direction:column;gap:2px}
+#sidenav button{display:flex;align-items:center;gap:10px;width:100%;
+  text-align:left;border:none;border-left:2px solid transparent;
+  padding:8px 10px;font-size:11px;letter-spacing:.14em;color:var(--dim)}
+#sidenav button::before,#sidenav button::after{content:""}
+#sidenav button i{font-style:normal;width:14px;text-align:center;
+  color:var(--faint)}
+#sidenav button:hover{color:var(--ink);background:rgba(203,196,178,.04)}
+#sidenav button.active{color:var(--blood);border-left-color:var(--blood);
+  background:rgba(212,59,42,.07);text-shadow:0 0 8px var(--blood-glow)}
+#sidenav button.active i{color:var(--blood)}
+.side-gap{height:10px;border-bottom:1px dashed var(--line);margin:4px 8px 12px}
+#side-foot{display:flex;gap:6px;padding:8px 4px 0}
+#side-foot button{flex:1;padding:5px 0}
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+
+.view{flex:1;overflow-y:auto;padding:26px 32px;min-height:0}
+#view-editor.view{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.view-head{display:flex;align-items:baseline;gap:16px;margin-bottom:20px;
+  border-bottom:1px solid var(--line);padding-bottom:14px}
+.view-head h1{font-size:1.25rem;letter-spacing:.22em;color:var(--ink);
+  font-weight:600}
+.view-head h1::before{content:"\2591\2592\2593 ";color:var(--faint);font-weight:normal}
+.head-note{color:var(--faint);font-size:11px;max-width:64ch}
+.head-link{border:none;padding:2px 6px;font-size:10px;color:var(--faint);
+  margin-left:12px;text-transform:none;letter-spacing:.06em}
+.head-link::before,.head-link::after{content:""}
+.head-link:hover{color:var(--ink);background:transparent}
+.panel-block h2{font-size:11.5px;letter-spacing:.22em;color:var(--rot);
+  font-weight:normal;margin-bottom:10px}
+.list-body{min-width:0}
+.split-cols{display:flex;gap:26px;align-items:flex-start}
+.grow-col{flex:1;min-width:0}
+.side-card{width:360px;flex-shrink:0;border:1px solid var(--line);
+  background:var(--panel);padding:16px 18px}
+.side-card h3{color:var(--rot);font-size:11px;letter-spacing:.22em;
+  font-weight:normal;margin-bottom:12px}
+.side-card label{display:block;color:var(--dim);font-size:10.5px;
+  margin:12px 0 4px;letter-spacing:.16em;text-transform:uppercase}
+.side-card input,.side-card select{width:100%}
+.side-card .row{display:flex;gap:6px;margin-top:8px;align-items:center}
+.side-card .row input{flex:1;min-width:0}
+.side-card button.primary{margin-top:14px;width:100%}
+.side-card .note{color:var(--faint);font-size:11px;margin-top:10px;line-height:1.5}
+
+#editor-controls{display:flex;align-items:center;gap:6px;padding:9px 14px;
+  background:linear-gradient(180deg,#0c0a09,#070605);
+  border-bottom:1px solid var(--line2);flex-shrink:0}
+#editor-controls button{padding:6px 8px;letter-spacing:.04em;font-size:11.5px}
+#ritual-name{width:170px;letter-spacing:.04em;color:var(--rot)}
+#hero{margin-bottom:26px}
+#stat-grid{margin-left:auto}
