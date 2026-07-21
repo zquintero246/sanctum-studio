@@ -52,6 +52,13 @@ Node types:
                   the Aether, stdout+stderr land in ``output_key``, a
                   non-zero exit code raises (so retries/on_error apply).
                   ``timeout`` (seconds, default 60) bounds the run.
+- ``entity``    — a summoned agent as ONE node (engine ``circle`` over
+                  ``summon``): ``spells`` names the Spells bound to this
+                  entity (a subset of the Grimoire — its claws), ``role``
+                  is its nature, ``prompt`` the task template. The inner
+                  ReAct loop runs to completion each activation; the last
+                  assistant answer lands in ``output_key``. Inner Omens
+                  are echoed as CircleEchoed.
 
 Router rule ops: equals, not_equals, contains, gt, lt, exists, not_exists.
 Rules are evaluated in order against the post-superstep Aether; the first
@@ -65,7 +72,16 @@ import json
 import re
 from typing import Any
 
-from sanctum import END, AetherSchema, Conduit, Ritual, SigilPolicy, Tome
+from sanctum import (
+    END,
+    AetherSchema,
+    Conduit,
+    Ritual,
+    SigilPolicy,
+    Tome,
+    circle,
+    summon,
+)
 from sanctum.aether import add, append, merge_dict, overwrite
 from sanctum.oracle import Oracle
 from sanctum.wards import RedactWard, Ward
@@ -77,7 +93,7 @@ REDUCERS = {
     "merge_dict": merge_dict,
 }
 
-NODE_TYPES = ("oracle", "spell", "transform", "command")
+NODE_TYPES = ("oracle", "spell", "transform", "command", "entity")
 
 OPS = ("equals", "not_equals", "contains", "gt", "lt", "exists", "not_exists")
 
@@ -206,6 +222,42 @@ def _make_command_sigil(config: dict[str, Any], shape):
     return sigil
 
 
+def _make_entity_sigil(config: dict[str, Any], oracle: Oracle, tome: Tome, shape):
+    prompt = config.get("prompt", "")
+    output_key = config["output_key"]
+    names = [n for n in (config.get("spells") or []) if n]
+    bound: Tome | None = None
+    if names:
+        bound = Tome()
+        for spell_name in names:
+            bound.register(tome.get(spell_name))
+    entity = summon(
+        oracle,
+        bound,
+        role=config.get("role") or "You are a summoned entity.",
+        spell_calling=config.get("spell_calling", "native"),
+        recursion_limit=int(config.get("recursion_limit", 15) or 15),
+    )
+
+    def input_map(aether):
+        return {"messages": [{"role": "user", "content": render(prompt, aether)}]}
+
+    def output_map(final):
+        answer = ""
+        for message in reversed(final.get("messages", [])):
+            if message.get("role") == "assistant" and message.get("content"):
+                answer = message["content"]
+                break
+        return shape(output_key, answer)
+
+    return circle(
+        entity,
+        name=config.get("_id", "entity"),
+        input_map=input_map,
+        output_map=output_map,
+    )
+
+
 def _check(rule: dict[str, Any], aether: dict[str, Any]) -> bool:
     key, op = rule.get("key", ""), rule.get("op", "exists")
     present = key in aether
@@ -272,6 +324,11 @@ def validate_spec(spec: dict[str, Any]) -> list[str]:
             errors.append(f"sigil '{sid}': config.prompt is required")
         if stype == "command" and not config.get("command"):
             errors.append(f"sigil '{sid}': config.command is required")
+        if stype == "entity":
+            if not config.get("prompt"):
+                errors.append(f"sigil '{sid}': config.prompt is required")
+            if not isinstance(config.get("spells", []), list):
+                errors.append(f"sigil '{sid}': config.spells must be a list")
 
     known_ids = set(ids)
     for sigil in sigils:
@@ -387,11 +444,15 @@ def build_rite(
         "spell": lambda cfg: _make_spell_sigil(cfg, tome or Tome(), shape),
         "transform": lambda cfg: _make_transform_sigil(cfg, shape),
         "command": lambda cfg: _make_command_sigil(cfg, shape),
+        "entity": lambda cfg: _make_entity_sigil(cfg, oracle, tome or Tome(), shape),
     }
     for sigil in spec.get("sigils", []):
+        config = sigil.get("config", {})
+        if sigil["type"] == "entity":
+            config = {**config, "_id": sigil["id"]}
         ritual.add_sigil(
             sigil["id"],
-            factories[sigil["type"]](sigil.get("config", {})),
+            factories[sigil["type"]](config),
             policy=_make_policy(sigil.get("policy") or {}),
             join=sigil.get("join", "any"),
         )

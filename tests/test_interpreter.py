@@ -130,6 +130,10 @@ def test_validate_spec_catches_studio_level_mistakes():
 def test_all_bundled_examples_compile():
     for path in EXAMPLES.glob("*.json"):
         spec = json.loads(path.read_text(encoding="utf-8"))
-        if any(sigil["type"] == "spell" for sigil in spec["sigils"]):
+        if any(
+            sigil["type"] == "spell"
+            or (sigil["type"] == "entity" and sigil["config"].get("spells"))
+            for sigil in spec["sigils"]
+        ):
             continue  # needs the Grimoire on disk; exercised via the API
         build_rite(spec, no_oracle())  # must not raise

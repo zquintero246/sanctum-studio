@@ -152,12 +152,15 @@
       <button class="add-node" data-type="transform">≡ TRANSFORM<span data-i18n="pal.transform">shape the Aether</span></button>
       <button class="add-node" data-type="spell">✦ SPELL<span data-i18n="pal.spell">cast a tool</span></button>
       <button class="add-node" data-type="command">$ COMMAND<span data-i18n="pal.command">run a shell command</span></button>
-      <h2><span class="deco">░▒</span> <span data-i18n="pal.grimoire">GRIMOIRE</span></h2>
-      <div id="spell-list" class="spells"><em>…</em></div>
-      <div id="help">
-        <h2><span class="deco">░▒</span> <span data-i18n="pal.howto">HOW TO</span></h2>
+      <button class="add-node" data-type="entity">☩ ENTITY<span data-i18n="pal.entity">summon an agent with bound spells</span></button>
+      <details id="pal-grimoire" open>
+        <summary><span class="deco">░▒</span> <span data-i18n="pal.grimoire">GRIMOIRE</span></summary>
+        <div id="spell-list" class="spells"><em>…</em></div>
+      </details>
+      <details id="help">
+        <summary><span class="deco">░▒</span> <span data-i18n="pal.howto">HOW TO</span></summary>
         <p id="help-text"></p>
-      </div>
+      </details>
     </aside>
 
     <section id="canvas-wrap">
@@ -173,6 +176,7 @@
     <aside id="props"></aside>
   </div>
 
+  <div id="runbar-grip" title="toggle"><span id="runbar-grip-arrow">▾</span> <span data-i18n="run.bar">INVOCATION BAR</span></div>
   <footer id="runbar">
     <div class="col">
       <h3><span data-i18n="run.input">INITIAL AETHER</span> <span class="hint">(json)</span></h3>

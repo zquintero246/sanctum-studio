@@ -1,0 +1,51 @@
+{
+  "name": "entity-scribe",
+  "recursion_limit": 25,
+  "conduits": {
+    "quest": "overwrite",
+    "answer": "overwrite",
+    "chronicle": "overwrite"
+  },
+  "sigils": [
+    {
+      "id": "scribe",
+      "type": "entity",
+      "x": 280,
+      "y": 200,
+      "config": {
+        "role": "You are a summoned scribe. Cast your bound spells when arithmetic is required, then answer in one line.",
+        "prompt": "Resolve this petition: {quest}",
+        "spells": ["calculate"],
+        "output_key": "answer",
+        "recursion_limit": 15
+      }
+    },
+    {
+      "id": "chronicle",
+      "type": "transform",
+      "x": 560,
+      "y": 200,
+      "config": {
+        "template": "The scribe answered: {answer}",
+        "output_key": "chronicle"
+      }
+    }
+  ],
+  "entry": ["scribe"],
+  "edges": [
+    { "source": "scribe", "target": "chronicle" },
+    { "source": "chronicle", "target": "END" }
+  ],
+  "routers": [],
+  "meta": { "start": { "x": 90, "y": 200 }, "end": { "x": 800, "y": 200 } },
+  "demo": {
+    "input": { "quest": "how much is 6*7?" },
+    "oracle": {
+      "kind": "scripted",
+      "script": [
+        ">>cast calculate {\"expression\": \"6*7\"}",
+        "The rite resolves to 42."
+      ]
+    }
+  }
+}

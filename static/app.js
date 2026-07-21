@@ -107,6 +107,15 @@ const STR = {
     "props.command": "Command — use {aether_keys}",
     "props.cmdtimeout": "Timeout (seconds)",
     "props.outcmd": "Write output to key",
+    "pal.entity": "summon an agent with bound spells",
+    "props.entityrole": "Nature (system role)",
+    "props.entityprompt": "Petition — use {aether_keys}",
+    "props.bindspells": "Bound spells — the entity's claws",
+    "props.nospells": "No spells in the grimoire to bind.",
+    "props.entityloops": "Inner loop limit",
+    "props.outanswer": "Write final answer to key",
+    "props.entitynote": "The entity is a full agent in ONE node: it thinks, casts its bound spells and answers — the inner loop is echoed to the run log.",
+    "run.bar": "INVOCATION BAR",
     "boot.lines": ["> opening the sanctum…", "> binding the grimoire…",
       "> tracing the circle…", "> the chamber is ready."],
     "boot.skip": "[ click to skip ]",
@@ -215,6 +224,15 @@ const STR = {
     "props.command": "Comando — usa {claves_del_aether}",
     "props.cmdtimeout": "Timeout (segundos)",
     "props.outcmd": "Escribir salida en la clave",
+    "pal.entity": "invoca un agente con spells ligados",
+    "props.entityrole": "Naturaleza (rol de sistema)",
+    "props.entityprompt": "Petición — usa {claves_del_aether}",
+    "props.bindspells": "Spells ligados — las garras de la entidad",
+    "props.nospells": "No hay spells en el grimorio para ligar.",
+    "props.entityloops": "Límite del loop interno",
+    "props.outanswer": "Escribir respuesta final en la clave",
+    "props.entitynote": "La entidad es un agente completo en UN nodo: piensa, lanza sus spells ligados y responde — el loop interno se refleja en el registro.",
+    "run.bar": "BARRA DE INVOCACIÓN",
     "boot.lines": ["> abriendo el sanctum…", "> ligando el grimorio…",
       "> trazando el círculo…", "> la cámara está lista."],
     "boot.skip": "[ clic para saltar ]",
@@ -251,7 +269,7 @@ function applyLang() {
 /* ------------------------------------------------------------ state */
 
 const NODE_W = 150, NODE_H = 56, GRID = 13;
-const GLYPHS = { oracle: "◆", spell: "✦", transform: "≡", command: "$" };
+const GLYPHS = { oracle: "◆", spell: "✦", transform: "≡", command: "$", entity: "☩" };
 
 let spec = null;            // the ritual spec being edited
 let selected = null;        // node id | "__META__" | null
@@ -528,7 +546,7 @@ function renderRuns(runs) {
     return `
     <div class="run-row">
       <span class="st ${cls}">${g}</span>
-      <span class="rname">${esc(r.name)}</span>
+      <span class="rname" title="${esc(r.name)} · ${r.run_id}">${esc(r.name)}</span>
       <span class="rid">${r.run_id}</span>
       <span class="rmeta">${t("runs.steps", r.supersteps)} · ${dur} · ${fmtAgo(r.started)}</span>
       <span class="actions">
@@ -694,6 +712,13 @@ function toggleConsole() {
   if (!drawer.classList.contains("hidden")) $("console-in").focus();
 }
 
+$("runbar-grip").addEventListener("click", () => {
+  const hidden = $("runbar").classList.toggle("hidden");
+  $("runbar-grip-arrow").textContent = hidden ? "▴" : "▾";
+  localStorage.setItem("studio-runbar-hidden", hidden ? "1" : "");
+  requestAnimationFrame(updateView);
+});
+
 $("btn-console").addEventListener("click", toggleConsole);
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.key === "`") { e.preventDefault(); toggleConsole(); }
@@ -760,6 +785,10 @@ function omenLine(omen) {
     case "RiteManifested": return [t("log.manifested"), "RiteManifested"];
     case "RunFailed": return [`☠ ${omen.error}: ${omen.message}`, "RunFailed"];
     case "SuperstepCompleted": return null;
+    case "CircleEchoed": {
+      const line = omenLine(omen.omen || {});
+      return line ? [`   ⟁${omen.circle}› ${String(line[0]).trim()}`, line[1]] : null;
+    }
     default: return [omen.type, "info"];
   }
 }
@@ -912,6 +941,7 @@ function canvasNoise() {
 
 function policyBadge(node) {
   const bits = [];
+  if (node.type === "entity") bits.push(`✦${(node.config.spells || []).length}`);
   if (node.join === "all") bits.push("⋈ALL");
   const policy = node.policy || {};
   if (policy.timeout) bits.push(`⏱${policy.timeout}`);
@@ -1200,6 +1230,19 @@ function renderNodeProps(panel, node) {
     body += propInput(t("props.command"), "p-command", config.command, "textarea");
     body += propInput(t("props.cmdtimeout"), "p-cmdtimeout", config.timeout ?? 60);
     body += propInput(t("props.outcmd"), "p-out", config.output_key);
+  } else if (node.type === "entity") {
+    body += propInput(t("props.entityrole"), "p-role", config.role, "textarea");
+    body += propInput(t("props.entityprompt"), "p-prompt", config.prompt, "textarea");
+    body += `<label>${t("props.bindspells")}</label><div class="spellbind">`;
+    body += grimoire.length
+      ? grimoire.map((s) => `<label class="chk" title="${esc(s.description || "")}">
+          <input type="checkbox" data-sbind="${esc(s.name)}"
+            ${(config.spells || []).includes(s.name) ? "checked" : ""}> ✦ ${esc(s.name)}</label>`).join("")
+      : `<div class="note">${t("props.nospells")}</div>`;
+    body += `</div>`;
+    body += propInput(t("props.entityloops"), "p-entloops", config.recursion_limit ?? 15);
+    body += propInput(t("props.outanswer"), "p-out", config.output_key);
+    body += `<div class="note">${t("props.entitynote")}</div>`;
   } else if (node.type === "spell") {
     body += `<label>${t("props.spell")}</label><select id="p-spell">
       ${grimoire.map((s) => `<option ${s.name === config.spell ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
@@ -1280,6 +1323,12 @@ function renderNodeProps(panel, node) {
   bind("p-prompt", (v) => (config.prompt = v));
   bind("p-command", (v) => (config.command = v));
   bind("p-cmdtimeout", (v) => (config.timeout = Number(v) || 60));
+  bind("p-entloops", (v) => (config.recursion_limit = parseInt(v, 10) || 15));
+  panel.querySelectorAll("[data-sbind]").forEach((el) => el.onchange = () => mutate(() => {
+    const chosen = new Set(config.spells || []);
+    if (el.checked) chosen.add(el.dataset.sbind); else chosen.delete(el.dataset.sbind);
+    config.spells = [...chosen];
+  }));
   bind("p-template", (v) => (config.template = v));
   bind("p-out", (v) => (config.output_key = v.trim()));
   bind("p-spell", (v) => (config.spell = v));
@@ -1395,6 +1444,7 @@ function addNode(type, extra = {}) {
     transform: { template: "", output_key: "note" },
     spell: { spell: extra.spell || (grimoire[0] && grimoire[0].name) || "", arguments: {}, output_key: "result" },
     command: { command: "", timeout: 60, output_key: "output" },
+    entity: { role: "", prompt: "", spells: [], output_key: "answer", recursion_limit: 15 },
   };
   const box = svg.getBoundingClientRect();
   const cxv = view.x + (box.width || 900) / view.scale / 2;
@@ -1586,6 +1636,11 @@ async function runRitual() {
         break;
       case "SealWritten":
         break;
+      case "CircleEchoed": {
+        const line = omenLine(omen);
+        if (line) log(line[0], line[1]);
+        break;
+      }
       case "RiteManifested":
         $("aether-view").textContent = JSON.stringify(omen.aether, null, 2);
         log(t("log.manifested"), "RiteManifested");
@@ -1728,6 +1783,10 @@ async function loadExamples() {
   spec = saved ? { ...freshSpec(), ...JSON.parse(saved) } : freshSpec();
   applyLang();
   bootSequence();
+  if (localStorage.getItem("studio-runbar-hidden")) {
+    $("runbar").classList.add("hidden");
+    $("runbar-grip-arrow").textContent = "▴";
+  }
   render();
   loadGrimoire();
   loadExamples();

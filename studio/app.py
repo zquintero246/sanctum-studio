@@ -86,8 +86,32 @@ def _load_tome() -> Tome:
 def _build_oracle(config: dict[str, Any]) -> Oracle:
     kind = config.get("kind", "scripted")
     if kind == "scripted":
-        script = [line for line in config.get("script", []) if str(line).strip()]
-        return ScriptedOracle(script=script or ["(the scripted oracle has no responses configured)"])
+        # A script line ">>cast <spell> {json args}" becomes a native
+        # spell call — deterministic ReAct demos without a real model.
+        from sanctum.oracle import OracleResponse, SpellCall
+
+        entries: list[Any] = []
+        for raw in config.get("script", []):
+            line = str(raw).strip()
+            if not line:
+                continue
+            if line.startswith(">>cast "):
+                spell_name, _, arg_text = line[7:].strip().partition(" ")
+                try:
+                    arguments = json.loads(arg_text) if arg_text.strip() else {}
+                except ValueError:
+                    arguments = {"__malformed_json__": arg_text}
+                entries.append(
+                    OracleResponse(
+                        text="",
+                        spell_calls=[
+                            SpellCall(spell=spell_name, arguments=arguments)
+                        ],
+                    )
+                )
+            else:
+                entries.append(line)
+        return ScriptedOracle(script=entries or ["(the scripted oracle has no responses configured)"])
     if kind == "provider":
         item = _providers().get(config.get("id", ""))
         if item is None:
@@ -117,6 +141,9 @@ def _build_oracle(config: dict[str, Any]) -> Oracle:
 def _serialize(omen: Any) -> dict[str, Any]:
     payload = dataclasses.asdict(omen)
     payload["type"] = type(omen).__name__
+    inner = getattr(omen, "omen", None)
+    if dataclasses.is_dataclass(inner):  # CircleEchoed keeps the inner type
+        payload["omen"]["type"] = type(inner).__name__
     return payload
 
 

@@ -92,3 +92,59 @@ def test_console_endpoint_runs_and_tracks_cwd(tmp_path):
     assert moved["cwd"] == str(sub)
     back = client.post("/api/console", json={"command": "cd"}).get_json()
     assert back["cwd"].endswith("sanctum-studio")
+
+
+def test_entity_node_binds_spells_and_answers():
+    from sanctum import Tome, spell
+    from sanctum.oracle import OracleResponse, SpellCall
+
+    @spell
+    def scry(topic: str) -> str:
+        """Reveal one fact."""
+        return f"{topic}: sealed"
+
+    tome = Tome()
+    tome.register(scry)
+    spec = {
+        "name": "entity",
+        "conduits": {"quest": "overwrite", "answer": "overwrite"},
+        "sigils": [
+            {
+                "id": "familiar",
+                "type": "entity",
+                "config": {
+                    "role": "You are a familiar.",
+                    "prompt": "Investigate: {quest}",
+                    "spells": ["scry"],
+                    "output_key": "answer",
+                },
+            }
+        ],
+        "entry": ["familiar"],
+        "edges": [{"source": "familiar", "target": "END"}],
+        "routers": [],
+    }
+    oracle = ScriptedOracle(
+        script=[
+            OracleResponse(
+                text="",
+                spell_calls=[SpellCall(spell="scry", arguments={"topic": "door"})],
+            ),
+            "The door is sealed.",
+        ]
+    )
+    result = build_rite(spec, oracle, tome).invoke({"quest": "the door"})
+    assert result["answer"] == "The door is sealed."
+    # The entity saw ONLY its bound spell, offered as a native tool.
+    assert [s["name"] for s in (oracle.calls[0][1] or [])] == ["scry"]
+
+
+def test_scripted_cast_lines_become_spell_calls():
+    from studio.app import _build_oracle
+
+    oracle = _build_oracle(
+        {"kind": "scripted", "script": ['>>cast scry {"topic": "x"}', "done"]}
+    )
+    first = oracle._script[0]
+    assert first.spell_calls and first.spell_calls[0].spell == "scry"
+    assert first.spell_calls[0].arguments == {"topic": "x"}
